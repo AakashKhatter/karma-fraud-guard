@@ -29,20 +29,23 @@ orders are still pending.
          "orders": [{"order_id": "O001", "amount": 24.0,
                      "timestamp": "2026-08-02", "status": "delivered"}]}]}
 
-    refunds_tickets.json (no team format yet; same naming style)
+    refunds_tickets.json (the team's refunds.json format from the shared doc)
       {"dataset_name", "as_of", "synthetic": true, "refunds": [
         {"refund_id": "R001", "account_id": "A001", "order_id": "O002",
-         "timestamp": "2026-10-20", "reason", "status", "amount",
-         "description"}]}
+         "amount": 39.5, "reason": "Damaged",
+         "support_message": "Lamp arrived with a cracked base. Photo attached.",
+         "timestamp": "2026-10-20", "outcome": "APPROVED"}]}
 
 Node identity for the ontology: two accounts share an Address node when
 their address strings are identical, an IPAddress node when ip_address
 matches, and a PaymentMethod node when payment_fingerprint matches.
 
-Enums:
-    order status   delivered | shipped | pending
-    refund reason  item_never_arrived | damaged | wrong_item | not_as_described
-    refund status  approved | denied | pending | disputed
+Values:
+    order status    delivered | shipped | pending
+    refund reason   Item never arrived | Damaged | Wrong item | Not as described
+    refund outcome  APPROVED | CONFIRMED_ABUSE | PENDING | DISPUTED
+                    (CONFIRMED_ABUSE: the claim was investigated and rejected,
+                    e.g. the carrier has proof of delivery)
 
 Planted scenarios (for the demo story; the app must discover these through
 Cognee at runtime, never read them from here):
@@ -52,7 +55,7 @@ Cognee at runtime, never read them from here):
     - a two-person household sharing an address and IP (a benign link)
     - a customer whose never-arrived claims were genuine (a carrier loss),
       resolved later by a demo event that should be handled with forget
-    - several clean accounts
+    - several honest accounts, most with an ordinary return or two
 """
 
 from __future__ import annotations
@@ -97,10 +100,21 @@ ADDRESSES = {
 PAYMENT_CARDS = ["maya", "daniel", "priya", "lucas", "sofia", "tomas",
                  "tampa_card", "riley", "ethan", "hannah"]
 
-INR = "item_never_arrived"
+# Refund reasons
+INR = "Item never arrived"
+DAMAGED = "Damaged"
+WRONG_ITEM = "Wrong item"
+NOT_AS_DESCRIBED = "Not as described"
+
+# Refund outcomes
+APPROVED = "APPROVED"
+CONFIRMED_ABUSE = "CONFIRMED_ABUSE"
+PENDING = "PENDING"
+DISPUTED = "DISPUTED"
 
 # orders: (timestamp, sku, status), listed oldest first.
-# refunds: (1-based index into this account's orders, timestamp, reason, status, description)
+# refunds: (1-based index into this account's orders, timestamp, reason, outcome,
+#           support_message)
 ACCOUNTS = [
     {
         "account_id": "A001", "name": "Maya Chen",
@@ -108,7 +122,7 @@ ACCOUNTS = [
         "orders": [("2026-08-02", "SKU-MUG", "delivered"),
                    ("2026-10-14", "SKU-LAMP", "delivered"),
                    ("2026-12-10", "SKU-SHOE", "shipped")],
-        "refunds": [(2, "2026-10-20", "damaged", "approved",
+        "refunds": [(2, "2026-10-20", DAMAGED, APPROVED,
                      "Lamp arrived with a cracked base. Photo attached.")],
     },
     {
@@ -118,7 +132,10 @@ ACCOUNTS = [
                    ("2026-09-01", "SKU-SPKR", "delivered"),
                    ("2026-11-11", "SKU-JCKT", "delivered"),
                    ("2026-12-12", "SKU-BLND", "pending")],
-        "refunds": [],
+        "refunds": [
+            (1, "2026-06-25", DAMAGED, APPROVED, "Backpack zipper broke the first time I used it."),
+            (3, "2026-11-16", WRONG_ITEM, APPROVED, "Jacket came in size L; I ordered M."),
+        ],
     },
     {
         "account_id": "A003", "name": "Priya Raman",
@@ -126,7 +143,7 @@ ACCOUNTS = [
         "orders": [("2026-07-09", "SKU-SHOE", "delivered"),
                    ("2026-10-30", "SKU-WTCH", "delivered"),
                    ("2026-12-05", "SKU-MUG", "delivered")],
-        "refunds": [(1, "2026-07-15", "wrong_item", "approved",
+        "refunds": [(1, "2026-07-15", WRONG_ITEM, APPROVED,
                      "Received size 7 instead of the size 9 I ordered.")],
     },
     {
@@ -134,7 +151,8 @@ ACCOUNTS = [
         "address": "denver", "ip": "198.51.100.14", "card": "lucas",
         "orders": [("2026-09-22", "SKU-TABL", "delivered"),
                    ("2026-12-11", "SKU-HDPH", "pending")],
-        "refunds": [],
+        "refunds": [(1, "2026-09-29", DAMAGED, APPROVED,
+                     "Tablet screen has a line of dead pixels down the middle.")],
     },
     # Household: A005 and A006 share an address and home IP (benign link).
     {
@@ -143,7 +161,7 @@ ACCOUNTS = [
         "orders": [("2026-05-03", "SKU-JCKT", "delivered"),
                    ("2026-10-02", "SKU-BLND", "delivered"),
                    ("2026-12-01", "SKU-LAMP", "delivered")],
-        "refunds": [(2, "2026-10-08", "wrong_item", "approved",
+        "refunds": [(2, "2026-10-08", WRONG_ITEM, APPROVED,
                      "Box contained a hand mixer, not the blender.")],
     },
     {
@@ -151,7 +169,8 @@ ACCOUNTS = [
         "address": "san_diego", "ip": "198.51.100.15", "card": "tomas",
         "orders": [("2026-08-19", "SKU-SPKR", "delivered"),
                    ("2026-11-28", "SKU-BKPK", "delivered")],
-        "refunds": [],
+        "refunds": [(2, "2026-12-03", NOT_AS_DESCRIBED, APPROVED,
+                     "Backpack is much smaller than the listing photos suggest.")],
     },
     # Ring: A007, A008, A009 share one card; A008 shares A007's address;
     # A009 shares A007's IP. A007 has the never-arrived cluster.
@@ -165,11 +184,11 @@ ACCOUNTS = [
                    ("2026-11-12", "SKU-SPKR", "delivered"),
                    ("2026-12-13", "SKU-WTCH", "pending")],
         "refunds": [
-            (2, "2026-11-03", INR, "approved",
+            (2, "2026-11-03", INR, APPROVED,
              "Headphones never showed up. Tracking says delivered but nothing at my door."),
-            (3, "2026-11-08", INR, "approved", "Watch never arrived."),
-            (4, "2026-11-12", INR, "approved", "Tablet package not received."),
-            (5, "2026-11-21", INR, "denied",
+            (3, "2026-11-08", INR, APPROVED, "Watch never arrived."),
+            (4, "2026-11-12", INR, APPROVED, "Tablet package not received."),
+            (5, "2026-11-21", INR, CONFIRMED_ABUSE,
              "Speaker never came. Agent note: carrier GPS scan and photo show "
              "delivery to the front door; claim denied."),
         ],
@@ -182,9 +201,9 @@ ACCOUNTS = [
                    ("2026-11-15", "SKU-HDPH", "delivered"),
                    ("2026-12-14", "SKU-TABL", "pending")],
         "refunds": [
-            (1, "2026-09-06", INR, "approved", "Jacket never arrived."),
-            (2, "2026-09-10", "damaged", "approved", "Shoes arrived with a torn sole."),
-            (3, "2026-11-20", INR, "approved", "Headphones not delivered."),
+            (1, "2026-09-06", INR, APPROVED, "Jacket never arrived."),
+            (2, "2026-09-10", DAMAGED, APPROVED, "Shoes arrived with a torn sole."),
+            (3, "2026-11-20", INR, APPROVED, "Headphones not delivered."),
         ],
     },
     {
@@ -204,9 +223,9 @@ ACCOUNTS = [
                    ("2026-10-20", "SKU-HDPH", "delivered"),
                    ("2026-12-12", "SKU-SHOE", "pending")],
         "refunds": [
-            (2, "2026-10-09", INR, "approved", "Tablet never arrived."),
-            (3, "2026-10-17", INR, "approved", "Smart watch missing, never delivered."),
-            (4, "2026-10-29", INR, "denied",
+            (2, "2026-10-09", INR, APPROVED, "Tablet never arrived."),
+            (3, "2026-10-17", INR, APPROVED, "Smart watch missing, never delivered."),
+            (4, "2026-10-29", INR, CONFIRMED_ABUSE,
              "Headphones never arrived. Agent note: signed for at delivery; claim denied."),
         ],
     },
@@ -220,12 +239,12 @@ ACCOUNTS = [
                    ("2026-12-02", "SKU-JCKT", "shipped"),
                    ("2026-12-13", "SKU-MUG", "pending")],
         "refunds": [
-            (1, "2026-08-14", "damaged", "approved", "Blender jar cracked in transit."),
-            (2, "2026-12-07", INR, "disputed",
+            (1, "2026-08-14", DAMAGED, APPROVED, "Blender jar cracked in transit."),
+            (2, "2026-12-07", INR, DISPUTED,
              "Speaker never arrived; tracking stuck at the Chicago hub since Dec 3."),
-            (3, "2026-12-07", INR, "disputed",
+            (3, "2026-12-07", INR, DISPUTED,
              "Lamp never arrived; same stuck tracking as my other order."),
-            (4, "2026-12-08", INR, "disputed",
+            (4, "2026-12-08", INR, DISPUTED,
              "Jacket never arrived; a third order stuck at the Chicago hub."),
         ],
     },
@@ -235,7 +254,8 @@ ACCOUNTS = [
         "orders": [("2026-07-27", "SKU-HDPH", "delivered"),
                    ("2026-11-19", "SKU-BKPK", "delivered"),
                    ("2026-12-09", "SKU-MUG", "shipped")],
-        "refunds": [],
+        "refunds": [(1, "2026-08-02", DAMAGED, APPROVED,
+                     "Left ear cup crackles at any volume; sending them back.")],
     },
 ]
 
@@ -267,7 +287,7 @@ def _build() -> tuple[list[dict], list[dict], dict, dict]:
             "payment_fingerprint": _fingerprint(spec["card"]),
             "orders": orders,
         })
-        for i, (order_index, timestamp, reason, status, description) in enumerate(
+        for i, (order_index, timestamp, reason, outcome, message) in enumerate(
                 spec["refunds"], start=1):
             refund_id = f"R{len(refunds) + 1:03d}"
             refund_ids[(account_id, i)] = refund_id
@@ -276,11 +296,11 @@ def _build() -> tuple[list[dict], list[dict], dict, dict]:
                 "refund_id": refund_id,
                 "account_id": account_id,
                 "order_id": order["order_id"],
-                "timestamp": timestamp,
-                "reason": reason,
-                "status": status,
                 "amount": order["amount"],
-                "description": description,
+                "reason": reason,
+                "support_message": message,
+                "timestamp": timestamp,
+                "outcome": outcome,
             })
     return accounts, refunds, order_ids, refund_ids
 
@@ -321,11 +341,11 @@ def build_demo_events() -> dict:
                     "refund_id": f"R{len(refunds) + 1:03d}",
                     "account_id": "A009",
                     "order_id": order_ids[("A009", 1)],
-                    "timestamp": "2026-12-15",
-                    "reason": INR,
-                    "status": "pending",
                     "amount": CATALOG["SKU-SPKR"][1],
-                    "description": "Speaker never arrived.",
+                    "reason": INR,
+                    "support_message": "Speaker never arrived.",
+                    "timestamp": "2026-12-15",
+                    "outcome": PENDING,
                 },
                 "story": "A recently opened account files its first never-arrived claim.",
             },

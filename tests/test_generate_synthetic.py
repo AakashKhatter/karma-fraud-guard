@@ -13,12 +13,14 @@ gen = load_generator()
 DOC_NETWORKS = [ipaddress.ip_network(n) for n in
                 ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
 
-# The team's Account.json format from the shared doc. Orders add "status",
-# which the hold action needs to find pending orders.
+# The team's accounts.json and refunds.json formats from the shared doc.
+# Orders add "status", which the hold action needs to find pending orders.
 ACCOUNT_KEYS = {"account_id", "name", "address", "ip_address", "payment_fingerprint", "orders"}
 ORDER_KEYS = {"order_id", "amount", "timestamp", "status"}
-REFUND_KEYS = {"refund_id", "account_id", "order_id", "timestamp", "reason", "status",
-               "amount", "description"}
+REFUND_KEYS = {"refund_id", "account_id", "order_id", "amount", "reason", "support_message",
+               "timestamp", "outcome"}
+REASONS = {"Item never arrived", "Damaged", "Wrong item", "Not as described"}
+OUTCOMES = {"APPROVED", "CONFIRMED_ABUSE", "PENDING", "DISPUTED"}
 
 
 class GeneratorTest(unittest.TestCase):
@@ -46,10 +48,19 @@ class GeneratorTest(unittest.TestCase):
         for r in self.refunds:
             self.assertEqual(set(r), REFUND_KEYS, r["refund_id"])
             self.assertRegex(r["refund_id"], r"^R\d{3}$")
+            self.assertIn(r["reason"], REASONS)
+            self.assertIn(r["outcome"], OUTCOMES)
             date.fromisoformat(r["timestamp"])
 
     def test_account_count_in_spec_range(self):
         self.assertTrue(8 <= len(self.accounts) <= 12, len(self.accounts))
+
+    def test_nearly_every_account_has_refunds(self):
+        # The doc asks for a handful of refunds per account. One account is
+        # left without any, so a demo event can give it its first claim.
+        with_refunds = {r["account_id"] for r in self.refunds}
+        without = [a["account_id"] for a in self.accounts if a["account_id"] not in with_refunds]
+        self.assertLessEqual(len(without), 1, without)
 
     def test_ids_unique(self):
         for ids in ([a["account_id"] for a in self.accounts],
@@ -80,7 +91,7 @@ class GeneratorTest(unittest.TestCase):
 
         inr = defaultdict(list)
         for r in self.refunds:
-            if r["reason"] == "item_never_arrived":
+            if r["reason"] == "Item never arrived":
                 inr[r["account_id"]].append(date.fromisoformat(r["timestamp"]))
         clustered = [acc for acc, days in inr.items()
                      if any(sum(0 <= (d - start).days <= 30 for d in days) >= 3 for start in days)]
