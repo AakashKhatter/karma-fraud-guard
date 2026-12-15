@@ -1,0 +1,63 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XY8JDC6CVYB4XR448CXN5D",
+  "session_id": "f51ef3bc-7a42-4fff-a63e-e250eab9ac80",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T22:48:10.3174684Z",
+  "branch": "refunds-format",
+  "checkpoints_count": 5,
+  "save_step_count": 1,
+  "files_touched": [
+    "CLAUDE.md",
+    "ProjectSkeleton.md",
+    "data/demo_events.json",
+    "data/generate_synthetic.py",
+    "data/refunds_tickets.json",
+    "karma.py",
+    "tests/test_generate_synthetic.py",
+    "tests/test_karma.py"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "c4e61bfe85c3",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 52,
+    "cache_creation_tokens": 45716,
+    "cache_read_tokens": 6316798,
+    "output_tokens": 27021,
+    "api_call_count": 26
+  },
+  "session_token_usage": {
+    "input_tokens": 232,
+    "cache_creation_tokens": 219459,
+    "cache_read_tokens": 16887121,
+    "output_tokens": 159245,
+    "api_call_count": 99,
+    "subagent_tokens": {
+      "input_tokens": 10,
+      "cache_creation_tokens": 44416,
+      "cache_read_tokens": 54312,
+      "output_tokens": 7167,
+      "api_call_count": 5
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 81,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 58,
+      "key_context": 23,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 7
+  }
+}
