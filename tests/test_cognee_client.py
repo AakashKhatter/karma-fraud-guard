@@ -76,6 +76,26 @@ class RestartTest(unittest.TestCase):
         self.assertEqual(karma.compute_karma(evidence).score, 47)
 
 
+    def test_store_in_old_refund_format_is_refused(self):
+        # Scoring it would silently drop every confirmed-abuse penalty.
+        code = ("import json, cognee_client as c\n"
+                f"d = {str(ROOT / 'data')!r}\n"
+                "c.remember_accounts(json.load(open(d + '/accounts_orders.json')))\n"
+                "check, c._check_refund = c._check_refund, lambda r: r['refund_id']\n"
+                "old = dict(refund_id='R001', account_id='A007', order_id='O019', status='denied',\n"
+                "           reason='item_never_arrived', timestamp='2026-11-03', amount=1.0)\n"
+                "c.remember_refunds([old])\n"
+                "c._check_refund = check\n"
+                "new = json.load(open(d + '/refunds_tickets.json'))\n"
+                "out = []\n"
+                "for f in (lambda: c.recall('A007'), c.graph_snapshot,\n"
+                "          lambda: c.remember_refunds(new)):\n"
+                "    try: f(); out.append('accepted')\n"
+                "    except RuntimeError as e: out.append('older format' in str(e))\n"
+                "print(json.dumps(out))")
+        self.assertEqual(in_new_process(code, Path(STORE) / "old"), [True, True, True])
+
+
 class CogneeClientTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -116,15 +136,31 @@ class CogneeClientTest(unittest.TestCase):
     def test_historical_refunds(self):
         refunds = cc.recall("A007")["refunds"]
         self.assertEqual([r["refund_id"] for r in refunds],
-                         ["R004", "R005", "R006", "R007"])
+                         ["R008", "R009", "R010", "R011"])
         self.assertEqual(refunds[-1], {
-            "refund_id": "R007", "reason": "item_never_arrived", "status": "denied",
+            "refund_id": "R011", "reason": "Item never arrived", "outcome": "CONFIRMED_ABUSE",
             "timestamp": "2026-11-21", "order_id": "O022", "amount": 99.0})
 
     def test_clean_account(self):
+        # One ordinary return, no links: nothing to worry about.
         self.assertEqual(cc.recall("A012"), {
-            "account_id": "A012", "refunds": [], "pending_order_ids": [],
-            "linked_accounts": []})
+            "account_id": "A012", "pending_order_ids": [], "linked_accounts": [],
+            "refunds": [{"refund_id": "R022", "reason": "Damaged", "outcome": "APPROVED",
+                         "timestamp": next(r["timestamp"] for r in REFUNDS["refunds"]
+                                           if r["refund_id"] == "R022"),
+                         "order_id": "O040", "amount": 129.0}]})
+
+    def test_expected_scores_for_all_accounts(self):
+        from test_karma import EXPECTED
+        results = {a: karma.compute_karma(cc.recall(a)) for a in ACCOUNT_IDS}
+        self.assertEqual({a: (r.score, r.band) for a, r in results.items()}, EXPECTED)
+
+    def test_old_refund_format_is_rejected(self):
+        new = EVENTS["EVT-01"]["refund"]
+        old = {**{k: v for k, v in new.items() if k != "outcome"}, "status": "denied"}
+        for bad in (old, {**new, "outcome": "denied"}):
+            with self.assertRaises(ValueError):
+                cc.remember_refund(bad)
 
     def test_unknown_and_malformed_accounts_are_not_clean(self):
         with self.assertRaises(cc.UnknownAccountError):
@@ -197,14 +233,14 @@ class CogneeClientTest(unittest.TestCase):
         refund = EVENTS["EVT-01"]["refund"]
         try:
             report = cc.improve([refund])
-            self.assertEqual(report["refunds"]["added"], ["R018"])
+            self.assertEqual(report["refunds"]["added"], ["R023"])
             self.assertTrue(report["stages"])
             self.assert_matches_source("A009", REFUNDS["refunds"] + [refund])
-            self.assertEqual(cc.remember_refund({**refund, "status": "denied"})["updated"],
-                             ["R018"])
-            self.assertEqual([r["status"] for r in cc.recall("A009")["refunds"]], ["denied"])
+            self.assertEqual(cc.remember_refund({**refund, "outcome": "DISPUTED"})["updated"],
+                             ["R023"])
+            self.assertEqual([r["outcome"] for r in cc.recall("A009")["refunds"]], ["DISPUTED"])
         finally:
-            cc.forget_refunds(["R018"], reason="test cleanup")
+            cc.forget_refunds(["R023"], reason="test cleanup")
         self.assert_matches_source("A009")
 
     def test_forget_needs_a_reason_keeps_history_and_survives_reload(self):
@@ -230,16 +266,16 @@ class CogneeClientTest(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("KARMA_TEST_SEMANTIC") == "1",
                          "set KARMA_TEST_SEMANTIC=1 to run (uses a model)")
     def test_semantic_ticket_search(self):
-        wanted = {"R001", "R002", "R005", "R014"}
+        wanted = {"R001", "R004", "R009", "R018"}
         tickets = [r for r in REFUNDS["refunds"] if r["refund_id"] in wanted]
         self.assertEqual(set(cc.remember_tickets(tickets)["remembered"]), wanted)
         self.assertEqual(cc.remember_tickets(tickets)["remembered"], [])
         hits = cc.search_tickets("footwear was the incorrect size", limit=2)
-        self.assertEqual(hits[0]["refund_id"], "R002", hits)
-        cc.forget_refunds(["R002"], reason="test cleanup")
+        self.assertEqual(hits[0]["refund_id"], "R004", hits)
+        cc.forget_refunds(["R004"], reason="test cleanup")
         hits = cc.search_tickets("footwear was the incorrect size", limit=4)
-        self.assertNotIn("R002", [h["refund_id"] for h in hits])
-        cc.remember_refund(next(r for r in tickets if r["refund_id"] == "R002"))
+        self.assertNotIn("R004", [h["refund_id"] for h in hits])
+        cc.remember_refund(next(r for r in tickets if r["refund_id"] == "R004"))
 
 
 if __name__ == "__main__":

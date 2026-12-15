@@ -43,7 +43,7 @@ import json, sys
 sys.path.insert(0, sys.argv[1])
 import cognee_client, karma
 e = cognee_client.recall("A009")
-print(json.dumps([[r["refund_id"] for r in e["refunds"]], karma.compute_karma(e).score]))
+print(json.dumps([[r["refund_id"] for r in e["refunds"]], [r["outcome"] for r in e["refunds"]], karma.compute_karma(e).score]))
 """
 
 
@@ -60,14 +60,14 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(again.returncode, 0, again.stderr[-3000:])
         out = json.loads(done.stdout.strip().splitlines()[-1])
         self.assertEqual(out["A008"], ["47 / 100", "HOLD", "O027", 1])
-        self.assertEqual(out["A012"], ["100 / 100", "OK", "None", 0])
+        self.assertEqual(out["A012"], ["98 / 100", "OK", "None", 0])
         self.assertEqual(out["held"], ["O027"])
         self.assertIn("O027", out["message"])
         print(out["before"], out["after"], again.stdout.strip().splitlines()[-1])
         self.assertEqual(out["before"], "65 / 100")
         self.assertEqual(out["after"][:2], ["57 / 100", "HOLD"])
         self.assertTrue(out["graph_updated"])
-        self.assertEqual(json.loads(again.stdout.strip().splitlines()[-1]), [["R901"], 57])
+        self.assertEqual(json.loads(again.stdout.strip().splitlines()[-1]), [["R901"], ["PENDING"], 57])
 
 
 if __name__ == "__main__":

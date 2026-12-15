@@ -34,8 +34,9 @@ common ownership.
 Nothing here falls back to data/*.json: if memory is missing, recall raises.
 
 Only one process at a time can open the store (a limit of the embedded graph
-database), so load the data before starting the UI. Storage: state/cognee, or
-$KARMA_COGNEE_DIR.
+database), so load the data before starting the UI. Storage: state/cognee_v2, or
+$KARMA_COGNEE_DIR. (state/cognee held the earlier refund format, with "status"
+instead of "outcome"; such a store is refused rather than mis-scored.)
 """
 
 from __future__ import annotations
@@ -59,6 +60,10 @@ ROOT = Path(__file__).resolve().parent
 DATASET_ACCOUNTS = "karma_fraud_guard_accounts"
 DATASET_REFUNDS = "karma_fraud_guard_refunds"
 DATASET_TICKETS = "karma_fraud_guard_tickets"
+
+# The team's refund outcomes. karma.py ignores a value it does not know, so anything
+# else is refused here instead of quietly losing a penalty.
+REFUND_OUTCOMES = frozenset({"APPROVED", "CONFIRMED_ABUSE", "PENDING", "DISPUTED"})
 
 # Direct relation -> (inferred relation, the name karma.py uses for it)
 SHARED_BY = {
@@ -107,7 +112,7 @@ async def _client() -> Any:
     if _cognee is None:
         # Read before importing cognee, whose .env loading overrides the environment.
         chosen = os.environ.get("KARMA_COGNEE_DIR")
-        default = ROOT / "state" / "cognee"
+        default = ROOT / "state" / "cognee_v2"
         os.environ.setdefault("LOG_LEVEL", "ERROR")
         os.environ.setdefault("TELEMETRY_DISABLED", "1")
         os.environ.setdefault("COGNEE_LOGS_DIR", str(Path(chosen or default).resolve() / "logs"))
@@ -199,9 +204,21 @@ def _check_account(a: Mapping[str, Any]) -> str:
 def _check_refund(r: Mapping[str, Any]) -> str:
     refund_id = _checked_id(r.get("refund_id"), _REFUND_ID, "refund id")
     _checked_id(r.get("account_id"), _ACCOUNT_ID, "account id")
-    for key in ("reason", "status", "timestamp"):
+    for key in ("reason", "outcome", "timestamp"):
         _need(r, key)
+    if r["outcome"] not in REFUND_OUTCOMES:
+        raise ValueError(f"{refund_id}: unknown outcome {r['outcome']!r}; "
+                         f"expected one of {sorted(REFUND_OUTCOMES)}")
     return refund_id
+
+
+def _stored_refund(properties: str) -> dict:
+    """The refund record held by a RefundEvent node."""
+    record = json.loads(json.loads(properties)["record_json"])
+    if "outcome" not in record:
+        raise RuntimeError(f"{_store} holds refunds in an older format (no outcome), which would "
+                           "be scored wrongly; set KARMA_COGNEE_DIR to a new folder and load again.")
+    return record
 
 
 def _ontology() -> dict[str, Callable[[dict, str], Any]]:
@@ -306,6 +323,9 @@ async def _stored_hashes(dataset: str) -> dict[str, str]:
     node_type = "Account" if dataset == DATASET_ACCOUNTS else "RefundEvent"
     rows = await _cypher(dataset, f"MATCH (n:Node {{type: '{node_type}'}}) "
                                   "RETURN n.name, n.properties")
+    if dataset == DATASET_REFUNDS:
+        for _, properties in rows:
+            _stored_refund(properties)
     return {name: json.loads(properties)["record_hash"] for name, properties in rows}
 
 
@@ -397,7 +417,7 @@ def remember_refund(refund: Mapping[str, Any]) -> dict:
 # ---------------------------------------------------------------------------
 def _refund_evidence(r: Mapping[str, Any]) -> dict:
     return {key: r.get(key) for key in
-            ("refund_id", "reason", "status", "timestamp", "order_id", "amount")}
+            ("refund_id", "reason", "outcome", "timestamp", "order_id", "amount")}
 
 
 async def _recall(account_id: str) -> dict:
@@ -424,7 +444,7 @@ async def _recall(account_id: str) -> dict:
             f"WHERE a.name IN {_quoted_accounts([account_id, *shared])} "
             "AND r.relationship_name = 'REQUESTED' RETURN a.name, f.properties")):
         refunds.setdefault(owner, []).append(
-            _refund_evidence(json.loads(json.loads(properties)["record_json"])))
+            _refund_evidence(_stored_refund(properties)))
     for rows in refunds.values():
         rows.sort(key=lambda r: (r["timestamp"], r["refund_id"]))
 
@@ -464,8 +484,7 @@ async def _graph_snapshot() -> dict:
                                  "label": account.get("name") or a_name,
                                  "properties": {"account_id": a_name,
                                                 "orders": account.get("orders") or []}}
-            details = (json.loads(json.loads(raw_target)["record_json"])
-                       if kind == "RefundEvent" else {})
+            details = _stored_refund(raw_target) if kind == "RefundEvent" else {}
             nodes[target] = {"id": target, "type": kind, "label": name, "properties": details}
             edges.append({"source": source, "target": target, "type": relation,
                           "inferred": False})
@@ -498,9 +517,9 @@ async def _remember_tickets(refunds: dict[str, dict]) -> dict:
 
     skip = {e["refund_id"] for e in _forget_log()} - set(await _stored_hashes(DATASET_REFUNDS))
     texts = {i: f"Refund {i} for account {r['account_id']}. Reason: "
-                f"{r['reason'].replace('_', ' ')}. Status: {r['status']}. "
-                f"Customer message: {r['description']}"
-             for i, r in refunds.items() if r.get("description") and i not in skip}
+                f"{r['reason']}. Outcome: {r['outcome'].replace('_', ' ').lower()}. "
+                f"Customer message: {r['support_message']}"
+             for i, r in refunds.items() if r.get("support_message") and i not in skip}
     digests = {i: _digest({"text": text}) for i, text in texts.items()}
     before = [item for item in await _items(DATASET_TICKETS) if item[0] in texts]
     stored = {(i, digest) for i, digest, _ in before}
@@ -588,7 +607,7 @@ async def _forget_refunds(refund_ids: list[str], reason: str) -> dict:
     cognee = await _client()
     rows = await _cypher(DATASET_REFUNDS,
                          "MATCH (f:Node {type: 'RefundEvent'}) RETURN f.name, f.properties")
-    stored = {name: json.loads(json.loads(p)["record_json"]) for name, p in rows}
+    stored = {name: _stored_refund(p) for name, p in rows}
     present = [i for i in refund_ids if i in stored]
     if present:
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")

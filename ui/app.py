@@ -11,13 +11,17 @@ using cognee_client.py from a terminal.
 """
 
 import json
+import os
 import sys
 from datetime import date
 from pathlib import Path
 
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+# Holds made against the earlier data format stay in state/actions.db, untouched.
+os.environ.setdefault("KARMA_ACTIONS_DB", str(ROOT / "state" / "actions_v2.db"))
 
 import cognee_client
 import karma
@@ -95,9 +99,9 @@ elif st.button(f"Simulate never-arrived claim on {order['order_id']}"):
     refund_id = f"R{max([900, *(int(r['refund_id'][1:]) for r in refunds)]) + 1}"
     cognee_client.remember_refund({
         "refund_id": refund_id, "account_id": account_id, "order_id": order["order_id"],
-        "timestamp": date.today().isoformat(), "reason": "item_never_arrived",
-        "status": "pending", "amount": order["amount"],
-        "description": "SYNTHETIC demo event: customer says the order never arrived."})
+        "timestamp": date.today().isoformat(), "reason": "Item never arrived",
+        "outcome": "PENDING", "amount": order["amount"],
+        "support_message": "SYNTHETIC demo event: customer says the order never arrived."})
     st.session_state["simulated"] = {"account_id": account_id, "refund_id": refund_id,
                                      "score": result.score, "band": result.band}
     st.rerun()  # recalls from Cognee again, so every section shows the new evidence
