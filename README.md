@@ -4,6 +4,27 @@ A fraud-detection agent that gives every customer account a **karma score from 0
 
 [Cognee](https://github.com/topoteretes/cognee) is the memory layer. [Entire](https://entire.com) records the coding-agent sessions behind each commit.
 
+## Hackathon submission
+
+Agentic AI Hackathon 2.0, **Track 7: Open Innovation**.
+
+| | |
+|---|---|
+| **Problem** | Someone reviewing one refund claim can't see the account's earlier claims, or the other accounts that share its address, IP address or card. Each claim looks harmless on its own, so repeat abusers and multi-account rings get paid. |
+| **User** | The person who reviews refund requests and decides whether pending orders ship. |
+| **Data sources** | `data/accounts_orders.json` (accounts and their orders) goes into the Cognee dataset `karma_fraud_guard_accounts`. `data/refunds_tickets.json` (refund requests) goes into `karma_fraud_guard_refunds`. All sample data is synthetic. |
+| **Memory at runtime** | Each time an account is opened, the agent calls `cognee.recall()` for its refunds, its pending orders and every account that shares an identifier with it, then scores that evidence. Nothing is precomputed: with no memory there is no score. |
+| **Fresh start** | Memory is stored on disk. After the claim added in the demo, restart the dashboard and A009 still scores 57, HOLD (step 5 of the demo below). |
+| **Entire** | Entire is enabled on this repo. Commits made with the coding agent link to checkpoints pushed under `refs/entire/checkpoints/`. |
+| **Decision checkpoint** | `01M9XY2HXRC50RQHAE4DWWC7C6`: accounts and refunds are stored in Cognee with a custom pipeline and no AI model, so a model's output can never change a score. To read it: `entire checkpoint explain 01M9XY2HXRC50RQHAE4DWWC7C6`. |
+
+Bonus criteria:
+
+- **Agent actions:** below 60, the agent flags the account and holds its pending orders, and it releases them if the score recovers.
+- **Visible memory:** the dashboard shows each deduction and the knowledge graph behind the score.
+- **Ontology grounding:** the graph uses Account, Address, IPAddress, PaymentMethod and RefundEvent nodes, linked by `USES_ADDRESS`, `USES_IP`, `USES_PAYMENT` and `REQUESTED`.
+- **Memory that learns:** `improve()` stores new refund evidence and runs `cognee.improve()`. `forget_refunds()` removes claims later confirmed genuine and keeps an audit record.
+
 ## How it works
 
 1. Two synthetic data sources are loaded into Cognee: **accounts with their orders**, and **refund requests**.
