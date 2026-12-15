@@ -1,0 +1,33 @@
+My teammate has pushed updated data structures to the shared repository.
+
+Fetch the latest remote changes, inspect the differences, and merge the latest main branch into our feature branch.
+
+Adapt our Cognee implementation and tests to the updated data structures and Karma engine contracts.
+
+Preserve teammates' changes. Do not delete existing Cognee memory, force push or modify main.
+
+Run the full test suite and verify persistent recall again. Report what changed and any remaining issues.
+
+Do not push yet.
+
+---
+
+Yes, commit the three updated files locally.
+
+Stage only:
+- cognee_client.py
+- tests/test_cognee_client.py
+- tests/smoke_cognee.py
+
+Commit message:
+"Adapt Cognee memory layer to updated team data schema"
+
+Verify:
+- git status
+- git log -3 --oneline
+- entire status
+- entire checkpoint list
+
+Report the commit hash and checkpoint ID.
+
+Do not push or modify main.
