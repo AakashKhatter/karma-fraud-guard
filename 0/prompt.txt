@@ -1,0 +1,40 @@
+My teammate has pushed additional changes.
+
+Run git fetch origin and inspect the latest changes relative to feature/cognee-ui.
+
+Do not merge, pull, modify files or change the existing demo memory.
+
+Report:
+- New commits and changed files.
+- Changes to data structures and scoring logic.
+- Whether our Cognee client and UI are affected.
+- Estimated integration effort.
+- Whether these changes are essential for submission.
+
+We have a hard deadline of 3:30 PM. Preserve our working commit 8601c8b.
+
+---
+
+URGENT: We want to squeeze in a real-time memory update demonstration before the 3:30 PM submission deadline. Maximum 3 minutes of implementation effort.
+
+Stay on feature/cognee-ui. Preserve working commit 8601c8b. Do NOT merge main or integrate the new teammate schema.
+
+We already have remember_refund(), recall() and compute_karma().
+
+Add a minimal "Simulate Incoming Refund" section to ui/app.py:
+
+1. Display the selected customer's current Karma score.
+2. Add a button to simulate a new refund event using the existing supported refund schema, a valid order and a unique refund ID.
+3. On clicking, persist the event using remember_refund().
+4. Immediately recall updated evidence from Cognee and recompute Karma using the existing scoring engine.
+5. Display the before score, after score, score difference and updated decision.
+6. Refresh historical refund evidence and the knowledge graph.
+7. Clearly label the event as synthetic. Do not hardcode any score or fabricate evidence of confirmed abuse.
+
+Test with an isolated Cognee store. Verify that the score actually changes and the new event survives a fresh process restart. Do not modify our existing demo memory during testing.
+
+Reuse existing functions. No new dependencies, no major refactoring, no styling work.
+
+If successful, commit, push and verify the Entire checkpoint. Report the exact demo steps and actual before/after scores.
+
+If this cannot be completed safely within 3 minutes, stop and preserve the existing working version. Submission takes priority.
