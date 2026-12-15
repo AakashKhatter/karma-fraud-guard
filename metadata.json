@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XY9MT5BEER0K482W18AWQH",
+  "strategy": "manual-commit",
+  "branch": "refunds-format",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "CLAUDE.md",
+    "ProjectSkeleton.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 4,
+    "cache_creation_tokens": 2475,
+    "cache_read_tokens": 550062,
+    "output_tokens": 2710,
+    "api_call_count": 2
+  },
+  "redaction": {
+    "replacements": 82,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 59,
+      "key_context": 23,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
