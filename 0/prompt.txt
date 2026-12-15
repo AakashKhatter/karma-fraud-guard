@@ -1,0 +1,49 @@
+We are ready to integrate our teammates' latest changes properly.
+
+Our current branch is feature/cognee-ui, with:
+- 8601c8b: tested dashboard and Cognee implementation.
+- d67b336: live synthetic refund simulation, tested and committed locally.
+
+Perform the following:
+
+1. Verify the working tree is clean and Entire is enabled.
+2. Create a local backup branch preserving our current implementation and the original submitted commit.
+3. Fetch the latest origin/main.
+4. Merge origin/main into feature/cognee-ui.
+5. Inspect and resolve all schema incompatibilities, including semantic conflicts that Git does not detect.
+
+Known teammate changes:
+- status renamed to outcome.
+- description renamed to support_message.
+- denied replaced by CONFIRMED_ABUSE.
+- Refund reason values changed.
+- Refund IDs and synthetic data changed.
+- karma.py updated to consume the new schema.
+- README.md added.
+
+Update our Cognee client, ontology mappings, live refund simulation, UI and tests wherever necessary. Preserve teammates' intended scoring logic.
+
+Ensure synthetic incoming refund events use a valid unreviewed outcome under the new schema. Do not fabricate confirmed abuse.
+
+Use a separate, freshly initialized Cognee store for the integrated schema. Preserve existing demo memory and action databases.
+
+Validate:
+- Both datasets ingest successfully.
+- All customer accounts produce correct scores.
+- Cross-account identity relationships work.
+- Dashboard and knowledge graph work.
+- Order hold actions work.
+- Live refund simulation produces an actual score change.
+- New refund evidence and updated scores survive a fresh process restart.
+- Full automated test suite passes.
+- Live browser testing passes.
+
+Update the README with accurate setup instructions, architecture, demo steps and actual before/after scores.
+
+Review staged changes for secrets and generated files.
+
+Commit the integration and verify the Entire checkpoint.
+
+Report the results, changed files, commit hash, checkpoint ID, and any remaining limitations.
+
+Do not push until I approve. Do not force push or modify main directly.
