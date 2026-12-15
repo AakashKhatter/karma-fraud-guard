@@ -27,9 +27,9 @@ def load_generator():
 
 def _identifiers(account: dict) -> dict[str, str]:
     return {
-        "address": account["address"]["address_id"],
+        "address": account["address"],
         "ip": account["ip_address"],
-        "payment": account["payment_method"]["payment_method_id"],
+        "payment": account["payment_fingerprint"],
     }
 
 

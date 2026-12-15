@@ -13,6 +13,13 @@ gen = load_generator()
 DOC_NETWORKS = [ipaddress.ip_network(n) for n in
                 ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
 
+# The team's Account.json format from the shared doc. Orders add "status",
+# which the hold action needs to find pending orders.
+ACCOUNT_KEYS = {"account_id", "name", "address", "ip_address", "payment_fingerprint", "orders"}
+ORDER_KEYS = {"order_id", "amount", "timestamp", "status"}
+REFUND_KEYS = {"refund_id", "account_id", "order_id", "timestamp", "reason", "status",
+               "amount", "description"}
+
 
 class GeneratorTest(unittest.TestCase):
     def setUp(self):
@@ -24,6 +31,22 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual(gen.build_accounts_orders(), gen.build_accounts_orders())
         self.assertEqual(gen.build_refunds_tickets(), gen.build_refunds_tickets())
         self.assertEqual(gen.build_demo_events(), gen.build_demo_events())
+
+    def test_matches_team_account_format(self):
+        for a in self.accounts:
+            self.assertEqual(set(a), ACCOUNT_KEYS, a["account_id"])
+            self.assertRegex(a["account_id"], r"^A\d{3}$")
+            self.assertRegex(a["payment_fingerprint"], r"^P\d{2}$")
+            self.assertIsInstance(a["address"], str)
+            for o in a["orders"]:
+                self.assertEqual(set(o), ORDER_KEYS, o["order_id"])
+                self.assertRegex(o["order_id"], r"^O\d{3}$")
+                date.fromisoformat(o["timestamp"])
+                self.assertIn(o["status"], {"delivered", "shipped", "pending"})
+        for r in self.refunds:
+            self.assertEqual(set(r), REFUND_KEYS, r["refund_id"])
+            self.assertRegex(r["refund_id"], r"^R\d{3}$")
+            date.fromisoformat(r["timestamp"])
 
     def test_account_count_in_spec_range(self):
         self.assertTrue(8 <= len(self.accounts) <= 12, len(self.accounts))
@@ -39,31 +62,17 @@ class GeneratorTest(unittest.TestCase):
         for r in self.refunds:
             self.assertEqual(owner[r["order_id"]], r["account_id"], r["refund_id"])
 
-    def test_synthetic_identifiers_only(self):
+    def test_synthetic_ips_only(self):
         for a in self.accounts:
             ip = ipaddress.ip_address(a["ip_address"])
             self.assertTrue(any(ip in n for n in DOC_NETWORKS), a["ip_address"])
-            self.assertRegex(a["email"], r"@example\.(com|net|org)$")
-            self.assertTrue(a["payment_method"]["fingerprint"].startswith("fp_"))
-
-    def test_shared_identifiers_resolve_to_one_node(self):
-        # Same node id must always carry the same details, or the graph forks.
-        for key in ("address", "payment_method"):
-            by_id = defaultdict(list)
-            for a in self.accounts:
-                node = a[key]
-                by_id[node[f"{key}_id"]].append(node)
-            for nodes in by_id.values():
-                self.assertTrue(all(n == nodes[0] for n in nodes))
 
     def test_planted_linkage_and_clusters_exist(self):
         linked = set()
-        for kind in ("address", "ip", "payment"):
+        for key in ("address", "ip_address", "payment_fingerprint"):
             groups = defaultdict(set)
             for a in self.accounts:
-                value = {"address": a["address"]["address_id"], "ip": a["ip_address"],
-                         "payment": a["payment_method"]["payment_method_id"]}[kind]
-                groups[value].add(a["account_id"])
+                groups[a[key]].add(a["account_id"])
             for members in groups.values():
                 if len(members) > 1:
                     linked |= members
@@ -72,7 +81,7 @@ class GeneratorTest(unittest.TestCase):
         inr = defaultdict(list)
         for r in self.refunds:
             if r["reason"] == "item_never_arrived":
-                inr[r["account_id"]].append(date.fromisoformat(r["created_at"]))
+                inr[r["account_id"]].append(date.fromisoformat(r["timestamp"]))
         clustered = [acc for acc, days in inr.items()
                      if any(sum(0 <= (d - start).days <= 30 for d in days) >= 3 for start in days)]
         self.assertGreaterEqual(len(clustered), 2)
@@ -84,6 +93,7 @@ class GeneratorTest(unittest.TestCase):
         for e in self.events:
             self.assertIn(e["account_id"], account_ids)
             if e["type"] == "new_refund":
+                self.assertEqual(set(e["refund"]), REFUND_KEYS)
                 self.assertNotIn(e["refund"]["refund_id"], refund_ids)
                 self.assertIn(e["refund"]["order_id"], order_ids)
             else:

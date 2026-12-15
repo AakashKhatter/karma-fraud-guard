@@ -2,9 +2,9 @@
 
 Owner: Person A.
 
-Everything here is fictional: made-up names, example.com/.net/.org emails,
-IPs from the documentation-only ranges (RFC 5737), and fake payment
-fingerprints. No real customer data.
+Everything here is fictional: made-up names and addresses, IPs from the
+documentation-only ranges (RFC 5737), and made-up payment fingerprints.
+No real customer data.
 
 Outputs (written to data/ by default):
 
@@ -15,28 +15,29 @@ Outputs (written to data/ by default):
 The output is deterministic (no randomness, no clock), so every teammate's
 agent loads exactly the same graph.
 
-Shapes (what cognee_client.py ingests):
+Account format: the team's Account.json from the shared doc, plus one
+field, "status" on each order. The hold action needs it to know which
+orders are still pending.
 
     accounts_orders.json
       {"dataset_name", "as_of", "synthetic": true, "accounts": [
-        {"account_id": "ACC-1001", "name", "email", "created_at": "YYYY-MM-DD",
-         "address": {"address_id": "ADDR-01", "line1", "city", "region",
-                     "postal_code", "country"},
+        {"account_id": "A001",
+         "name": "Maya Chen",
+         "address": "14 Larkspur Lane, Portland, OR 97201",
          "ip_address": "198.51.100.11",
-         "payment_method": {"payment_method_id": "PM-01", "brand", "last4",
-                            "fingerprint"},
-         "orders": [{"order_id": "ORD-1001-01", "placed_at": "YYYY-MM-DD",
-                     "sku", "item", "amount", "status"}]}]}
+         "payment_fingerprint": "P01",
+         "orders": [{"order_id": "O001", "amount": 24.0,
+                     "timestamp": "2026-08-02", "status": "delivered"}]}]}
 
-    refunds_tickets.json
+    refunds_tickets.json (no team format yet; same naming style)
       {"dataset_name", "as_of", "synthetic": true, "refunds": [
-        {"refund_id": "RF-1001-01", "account_id", "order_id",
-         "created_at": "YYYY-MM-DD", "reason", "status", "amount",
+        {"refund_id": "R001", "account_id": "A001", "order_id": "O002",
+         "timestamp": "2026-10-20", "reason", "status", "amount",
          "description"}]}
 
-Node identity for the ontology: two accounts share an Address node when their
-address_id matches, an IPAddress node when ip_address matches, and a
-PaymentMethod node when payment_method_id (and fingerprint) matches.
+Node identity for the ontology: two accounts share an Address node when
+their address strings are identical, an IPAddress node when ip_address
+matches, and a PaymentMethod node when payment_fingerprint matches.
 
 Enums:
     order status   delivered | shipped | pending
@@ -57,7 +58,6 @@ Cognee at runtime, never read them from here):
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -66,6 +66,7 @@ DATASET_ACCOUNTS = "karma_fraud_guard_accounts"
 DATASET_REFUNDS = "karma_fraud_guard_refunds"
 AS_OF = "2026-12-15"
 
+# sku -> (item, price). Items only appear in refund descriptions.
 CATALOG = {
     "SKU-HDPH": ("Wireless headphones", 129.00),
     "SKU-WTCH": ("Smart watch", 249.00),
@@ -79,43 +80,31 @@ CATALOG = {
     "SKU-SPKR": ("Bluetooth speaker", 99.00),
 }
 
-# key -> (line1, city, region, postal_code). IDs follow this order: ADDR-01, ...
 ADDRESSES = {
-    "portland": ("14 Larkspur Lane", "Portland", "OR", "97201"),
-    "austin": ("2210 Cedar Hollow Dr", "Austin", "TX", "78704"),
-    "seattle": ("507 Wren Street Unit 3", "Seattle", "WA", "98103"),
-    "denver": ("91 Aspen Ridge Rd", "Denver", "CO", "80205"),
-    "san_diego": ("302 Juniper Ct", "San Diego", "CA", "92104"),
-    "tampa_harbor": ("88 Harbor View Rd Apt 4B", "Tampa", "FL", "33602"),
-    "tampa_bayshore": ("1200 Bayshore Blvd Unit 12", "Tampa", "FL", "33606"),
-    "phoenix": ("4415 Saguaro Way", "Phoenix", "AZ", "85016"),
-    "chicago": ("760 Kingsbury Ave Apt 9", "Chicago", "IL", "60642"),
-    "boston": ("33 Beacon Terrace", "Boston", "MA", "02116"),
+    "portland": "14 Larkspur Lane, Portland, OR 97201",
+    "austin": "2210 Cedar Hollow Dr, Austin, TX 78704",
+    "seattle": "507 Wren Street Unit 3, Seattle, WA 98103",
+    "denver": "91 Aspen Ridge Rd, Denver, CO 80205",
+    "san_diego": "302 Juniper Ct, San Diego, CA 92104",
+    "tampa_harbor": "88 Harbor View Rd Apt 4B, Tampa, FL 33602",
+    "tampa_bayshore": "1200 Bayshore Blvd Unit 12, Tampa, FL 33606",
+    "phoenix": "4415 Saguaro Way, Phoenix, AZ 85016",
+    "chicago": "760 Kingsbury Ave Apt 9, Chicago, IL 60642",
+    "boston": "33 Beacon Terrace, Boston, MA 02116",
 }
 
-# key -> (brand, last4). IDs follow this order: PM-01, ...
-PAYMENT_METHODS = {
-    "maya": ("visa", "1881"),
-    "daniel": ("mastercard", "5320"),
-    "priya": ("amex", "3005"),
-    "lucas": ("visa", "7712"),
-    "sofia": ("visa", "2093"),
-    "tomas": ("mastercard", "6648"),
-    "tampa_card": ("visa", "4417"),
-    "riley": ("mastercard", "9051"),
-    "ethan": ("visa", "3390"),
-    "hannah": ("amex", "1450"),
-}
+# One fingerprint per card, in this order: P01, P02, ...
+PAYMENT_CARDS = ["maya", "daniel", "priya", "lucas", "sofia", "tomas",
+                 "tampa_card", "riley", "ethan", "hannah"]
 
 INR = "item_never_arrived"
 
-# orders: (placed_at, sku, status), listed oldest first; ORD-<n>-01 is the first.
-# refunds: (1-based order index, created_at, reason, status, description)
+# orders: (timestamp, sku, status), listed oldest first.
+# refunds: (1-based index into this account's orders, timestamp, reason, status, description)
 ACCOUNTS = [
     {
-        "account_id": "ACC-1001", "name": "Maya Chen",
-        "email": "maya.chen@example.com", "created_at": "2024-03-12",
-        "address": "portland", "ip": "198.51.100.11", "payment": "maya",
+        "account_id": "A001", "name": "Maya Chen",
+        "address": "portland", "ip": "198.51.100.11", "card": "maya",
         "orders": [("2026-08-02", "SKU-MUG", "delivered"),
                    ("2026-10-14", "SKU-LAMP", "delivered"),
                    ("2026-12-10", "SKU-SHOE", "shipped")],
@@ -123,9 +112,8 @@ ACCOUNTS = [
                      "Lamp arrived with a cracked base. Photo attached.")],
     },
     {
-        "account_id": "ACC-1002", "name": "Daniel Okafor",
-        "email": "daniel.okafor@example.net", "created_at": "2023-11-05",
-        "address": "austin", "ip": "198.51.100.12", "payment": "daniel",
+        "account_id": "A002", "name": "Daniel Okafor",
+        "address": "austin", "ip": "198.51.100.12", "card": "daniel",
         "orders": [("2026-06-18", "SKU-BKPK", "delivered"),
                    ("2026-09-01", "SKU-SPKR", "delivered"),
                    ("2026-11-11", "SKU-JCKT", "delivered"),
@@ -133,9 +121,8 @@ ACCOUNTS = [
         "refunds": [],
     },
     {
-        "account_id": "ACC-1003", "name": "Priya Raman",
-        "email": "priya.raman@example.org", "created_at": "2025-01-20",
-        "address": "seattle", "ip": "198.51.100.13", "payment": "priya",
+        "account_id": "A003", "name": "Priya Raman",
+        "address": "seattle", "ip": "198.51.100.13", "card": "priya",
         "orders": [("2026-07-09", "SKU-SHOE", "delivered"),
                    ("2026-10-30", "SKU-WTCH", "delivered"),
                    ("2026-12-05", "SKU-MUG", "delivered")],
@@ -143,18 +130,16 @@ ACCOUNTS = [
                      "Received size 7 instead of the size 9 I ordered.")],
     },
     {
-        "account_id": "ACC-1004", "name": "Lucas Moreau",
-        "email": "lucas.moreau@example.com", "created_at": "2025-06-02",
-        "address": "denver", "ip": "198.51.100.14", "payment": "lucas",
+        "account_id": "A004", "name": "Lucas Moreau",
+        "address": "denver", "ip": "198.51.100.14", "card": "lucas",
         "orders": [("2026-09-22", "SKU-TABL", "delivered"),
                    ("2026-12-11", "SKU-HDPH", "pending")],
         "refunds": [],
     },
-    # Household: 1005 and 1006 share an address and home IP (benign link).
+    # Household: A005 and A006 share an address and home IP (benign link).
     {
-        "account_id": "ACC-1005", "name": "Sofia Alvarez",
-        "email": "sofia.alvarez@example.com", "created_at": "2024-08-15",
-        "address": "san_diego", "ip": "198.51.100.15", "payment": "sofia",
+        "account_id": "A005", "name": "Sofia Alvarez",
+        "address": "san_diego", "ip": "198.51.100.15", "card": "sofia",
         "orders": [("2026-05-03", "SKU-JCKT", "delivered"),
                    ("2026-10-02", "SKU-BLND", "delivered"),
                    ("2026-12-01", "SKU-LAMP", "delivered")],
@@ -162,19 +147,17 @@ ACCOUNTS = [
                      "Box contained a hand mixer, not the blender.")],
     },
     {
-        "account_id": "ACC-1006", "name": "Tomas Alvarez",
-        "email": "tomas.alvarez@example.net", "created_at": "2024-09-01",
-        "address": "san_diego", "ip": "198.51.100.15", "payment": "tomas",
+        "account_id": "A006", "name": "Tomas Alvarez",
+        "address": "san_diego", "ip": "198.51.100.15", "card": "tomas",
         "orders": [("2026-08-19", "SKU-SPKR", "delivered"),
                    ("2026-11-28", "SKU-BKPK", "delivered")],
         "refunds": [],
     },
-    # Ring: 1007, 1008, 1009 share one card; 1008 shares 1007's address;
-    # 1009 shares 1007's IP. 1007 has the never-arrived cluster.
+    # Ring: A007, A008, A009 share one card; A008 shares A007's address;
+    # A009 shares A007's IP. A007 has the never-arrived cluster.
     {
-        "account_id": "ACC-1007", "name": "Jordan Blake",
-        "email": "jordan.blake@example.com", "created_at": "2025-12-01",
-        "address": "tampa_harbor", "ip": "203.0.113.77", "payment": "tampa_card",
+        "account_id": "A007", "name": "Jordan Blake",
+        "address": "tampa_harbor", "ip": "203.0.113.77", "card": "tampa_card",
         "orders": [("2026-08-14", "SKU-MUG", "delivered"),
                    ("2026-10-28", "SKU-HDPH", "delivered"),
                    ("2026-11-02", "SKU-WTCH", "delivered"),
@@ -192,9 +175,8 @@ ACCOUNTS = [
         ],
     },
     {
-        "account_id": "ACC-1008", "name": "Jamie Black",
-        "email": "jamie.black@example.org", "created_at": "2026-02-14",
-        "address": "tampa_harbor", "ip": "203.0.113.78", "payment": "tampa_card",
+        "account_id": "A008", "name": "Jamie Black",
+        "address": "tampa_harbor", "ip": "203.0.113.78", "card": "tampa_card",
         "orders": [("2026-08-30", "SKU-JCKT", "delivered"),
                    ("2026-09-03", "SKU-SHOE", "delivered"),
                    ("2026-11-15", "SKU-HDPH", "delivered"),
@@ -206,18 +188,16 @@ ACCOUNTS = [
         ],
     },
     {
-        "account_id": "ACC-1009", "name": "J. Blakeley",
-        "email": "jblakeley@example.net", "created_at": "2026-12-08",
-        "address": "tampa_bayshore", "ip": "203.0.113.77", "payment": "tampa_card",
+        "account_id": "A009", "name": "J. Blakeley",
+        "address": "tampa_bayshore", "ip": "203.0.113.77", "card": "tampa_card",
         "orders": [("2026-12-09", "SKU-SPKR", "delivered"),
                    ("2026-12-14", "SKU-WTCH", "pending")],
         "refunds": [],
     },
     # Solo refund abuser: never-arrived cluster, no shared identifiers.
     {
-        "account_id": "ACC-1010", "name": "Riley Quinn",
-        "email": "riley.quinn@example.com", "created_at": "2025-04-10",
-        "address": "phoenix", "ip": "192.0.2.20", "payment": "riley",
+        "account_id": "A010", "name": "Riley Quinn",
+        "address": "phoenix", "ip": "192.0.2.20", "card": "riley",
         "orders": [("2026-06-11", "SKU-BKPK", "delivered"),
                    ("2026-10-05", "SKU-TABL", "delivered"),
                    ("2026-10-12", "SKU-WTCH", "delivered"),
@@ -232,9 +212,8 @@ ACCOUNTS = [
     },
     # Genuine carrier loss: three disputed claims, resolved by demo event EVT-02.
     {
-        "account_id": "ACC-1011", "name": "Ethan Park",
-        "email": "ethan.park@example.org", "created_at": "2023-07-22",
-        "address": "chicago", "ip": "192.0.2.21", "payment": "ethan",
+        "account_id": "A011", "name": "Ethan Park",
+        "address": "chicago", "ip": "192.0.2.21", "card": "ethan",
         "orders": [("2026-08-08", "SKU-BLND", "delivered"),
                    ("2026-12-01", "SKU-SPKR", "shipped"),
                    ("2026-12-01", "SKU-LAMP", "shipped"),
@@ -251,9 +230,8 @@ ACCOUNTS = [
         ],
     },
     {
-        "account_id": "ACC-1012", "name": "Hannah Weiss",
-        "email": "hannah.weiss@example.com", "created_at": "2024-12-03",
-        "address": "boston", "ip": "192.0.2.22", "payment": "hannah",
+        "account_id": "A012", "name": "Hannah Weiss",
+        "address": "boston", "ip": "192.0.2.22", "card": "hannah",
         "orders": [("2026-07-27", "SKU-HDPH", "delivered"),
                    ("2026-11-19", "SKU-BKPK", "delivered"),
                    ("2026-12-09", "SKU-MUG", "shipped")],
@@ -262,78 +240,61 @@ ACCOUNTS = [
 ]
 
 
-def _num(account_id: str) -> str:
-    return account_id.split("-", 1)[1]
+def _fingerprint(card: str) -> str:
+    return f"P{PAYMENT_CARDS.index(card) + 1:02d}"
 
 
-def _order_id(account_id: str, index: int) -> str:
-    return f"ORD-{_num(account_id)}-{index:02d}"
+def _build() -> tuple[list[dict], list[dict], dict, dict]:
+    """Build both sources with global IDs: O001.. for orders, R001.. for refunds.
 
-
-def _refund_id(account_id: str, index: int) -> str:
-    return f"RF-{_num(account_id)}-{index:02d}"
-
-
-def _address(key: str) -> dict:
-    line1, city, region, postal_code = ADDRESSES[key]
-    index = list(ADDRESSES).index(key) + 1
-    return {"address_id": f"ADDR-{index:02d}", "line1": line1, "city": city,
-            "region": region, "postal_code": postal_code, "country": "US"}
-
-
-def _payment(key: str) -> dict:
-    brand, last4 = PAYMENT_METHODS[key]
-    index = list(PAYMENT_METHODS).index(key) + 1
-    fingerprint = "fp_" + hashlib.sha256(f"kfg-synthetic-{key}".encode()).hexdigest()[:16]
-    return {"payment_method_id": f"PM-{index:02d}", "brand": brand,
-            "last4": last4, "fingerprint": fingerprint}
-
-
-def _orders(spec: dict) -> list[dict]:
-    orders = []
-    for i, (placed_at, sku, status) in enumerate(spec["orders"], start=1):
-        item, price = CATALOG[sku]
-        orders.append({"order_id": _order_id(spec["account_id"], i), "placed_at": placed_at,
-                       "sku": sku, "item": item, "amount": price, "status": status})
-    return orders
+    Also returns lookups from (account_id, 1-based index) to order and refund IDs.
+    """
+    accounts, refunds = [], []
+    order_ids, refund_ids = {}, {}
+    for spec in ACCOUNTS:
+        account_id = spec["account_id"]
+        orders = []
+        for i, (timestamp, sku, status) in enumerate(spec["orders"], start=1):
+            order_id = f"O{sum(len(a['orders']) for a in accounts) + i:03d}"
+            order_ids[(account_id, i)] = order_id
+            orders.append({"order_id": order_id, "amount": CATALOG[sku][1],
+                           "timestamp": timestamp, "status": status})
+        accounts.append({
+            "account_id": account_id,
+            "name": spec["name"],
+            "address": ADDRESSES[spec["address"]],
+            "ip_address": spec["ip"],
+            "payment_fingerprint": _fingerprint(spec["card"]),
+            "orders": orders,
+        })
+        for i, (order_index, timestamp, reason, status, description) in enumerate(
+                spec["refunds"], start=1):
+            refund_id = f"R{len(refunds) + 1:03d}"
+            refund_ids[(account_id, i)] = refund_id
+            order = orders[order_index - 1]
+            refunds.append({
+                "refund_id": refund_id,
+                "account_id": account_id,
+                "order_id": order["order_id"],
+                "timestamp": timestamp,
+                "reason": reason,
+                "status": status,
+                "amount": order["amount"],
+                "description": description,
+            })
+    return accounts, refunds, order_ids, refund_ids
 
 
 def build_accounts_orders() -> dict:
-    """Source 1: accounts with their address, IP, payment method and orders."""
-    accounts = []
-    for spec in ACCOUNTS:
-        accounts.append({
-            "account_id": spec["account_id"],
-            "name": spec["name"],
-            "email": spec["email"],
-            "created_at": spec["created_at"],
-            "address": _address(spec["address"]),
-            "ip_address": spec["ip"],
-            "payment_method": _payment(spec["payment"]),
-            "orders": _orders(spec),
-        })
+    """Source 1: accounts in the team's Account.json format."""
+    accounts, _, _, _ = _build()
     return {"dataset_name": DATASET_ACCOUNTS, "as_of": AS_OF, "synthetic": True,
             "accounts": accounts}
 
 
 def build_refunds_tickets() -> dict:
     """Source 2: refund requests (support tickets), one record per refund."""
-    refunds = []
-    for spec in ACCOUNTS:
-        orders = _orders(spec)
-        for i, (order_index, created_at, reason, status, description) in enumerate(
-                spec["refunds"], start=1):
-            order = orders[order_index - 1]
-            refunds.append({
-                "refund_id": _refund_id(spec["account_id"], i),
-                "account_id": spec["account_id"],
-                "order_id": order["order_id"],
-                "created_at": created_at,
-                "reason": reason,
-                "status": status,
-                "amount": order["amount"],
-                "description": description,
-            })
+    _, refunds, _, _ = _build()
     return {"dataset_name": DATASET_REFUNDS, "as_of": AS_OF, "synthetic": True,
             "refunds": refunds}
 
@@ -344,7 +305,7 @@ def build_demo_events() -> dict:
     The stories describe what happened, not what the karma result should be:
     the score must come from recalling memory at runtime.
     """
-    speaker = CATALOG["SKU-SPKR"][1]
+    _, refunds, order_ids, refund_ids = _build()
     return {
         "note": "Not loaded at startup. Feed these in, in order, during the demo.",
         "as_of": AS_OF,
@@ -355,26 +316,26 @@ def build_demo_events() -> dict:
                 "type": "new_refund",
                 "cognee_op": "remember",
                 "dataset_name": DATASET_REFUNDS,
-                "account_id": "ACC-1009",
+                "account_id": "A009",
                 "refund": {
-                    "refund_id": _refund_id("ACC-1009", 1),
-                    "account_id": "ACC-1009",
-                    "order_id": _order_id("ACC-1009", 1),
-                    "created_at": "2026-12-15",
+                    "refund_id": f"R{len(refunds) + 1:03d}",
+                    "account_id": "A009",
+                    "order_id": order_ids[("A009", 1)],
+                    "timestamp": "2026-12-15",
                     "reason": INR,
                     "status": "pending",
-                    "amount": speaker,
+                    "amount": CATALOG["SKU-SPKR"][1],
                     "description": "Speaker never arrived.",
                 },
-                "story": "A week-old account files its first never-arrived claim.",
+                "story": "A recently opened account files its first never-arrived claim.",
             },
             {
                 "event_id": "EVT-02",
                 "type": "refunds_confirmed_legit",
                 "cognee_op": "forget",
                 "dataset_name": DATASET_REFUNDS,
-                "account_id": "ACC-1011",
-                "refund_ids": [_refund_id("ACC-1011", i) for i in (2, 3, 4)],
+                "account_id": "A011",
+                "refund_ids": [refund_ids[("A011", i)] for i in (2, 3, 4)],
                 "story": "The carrier confirms the three parcels were lost at its "
                          "Chicago hub, so the claims were genuine.",
             },
