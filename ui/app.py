@@ -12,6 +12,7 @@ using cognee_client.py from a terminal.
 
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 import streamlit as st
@@ -74,6 +75,32 @@ score, decision, pending = st.columns(3)
 score.metric("Karma score", f"{result.score} / 100")
 decision.metric("Decision", result.band.upper())
 pending.metric("Pending orders", ", ".join(result.pending_order_ids) or "None")
+
+st.subheader("Simulate Incoming Refund")
+st.caption("SYNTHETIC EVENT: a made-up, unreviewed claim, saved to Cognee memory for this demo.")
+st.write(f"Current karma: **{result.score}** ({result.band.upper()})")
+change = st.session_state.get("simulated")
+if change and change["account_id"] == account_id:
+    st.info(f"Synthetic refund {change['refund_id']} remembered. Karma before: {change['score']} "
+            f"({change['band'].upper()}), after: {result.score} ({result.band.upper()}), "
+            f"difference: {result.score - change['score']:+d}")
+refunds = [n["properties"] for n in snapshot["nodes"] if n["type"] == "RefundEvent"]
+claimed = {r["order_id"] for r in refunds}
+orders = next(n["properties"]["orders"] for n in snapshot["nodes"]
+              if n["id"] == f"Account:{account_id}")
+order = next((o for o in orders if o["status"] != "pending" and o["order_id"] not in claimed), None)
+if order is None:
+    st.write("Every fulfilled order on this account already has a refund claim.")
+elif st.button(f"Simulate never-arrived claim on {order['order_id']}"):
+    refund_id = f"R{max([900, *(int(r['refund_id'][1:]) for r in refunds)]) + 1}"
+    cognee_client.remember_refund({
+        "refund_id": refund_id, "account_id": account_id, "order_id": order["order_id"],
+        "timestamp": date.today().isoformat(), "reason": "item_never_arrived",
+        "status": "pending", "amount": order["amount"],
+        "description": "SYNTHETIC demo event: customer says the order never arrived."})
+    st.session_state["simulated"] = {"account_id": account_id, "refund_id": refund_id,
+                                     "score": result.score, "band": result.band}
+    st.rerun()  # recalls from Cognee again, so every section shows the new evidence
 
 st.subheader("Why")
 if result.deductions:
