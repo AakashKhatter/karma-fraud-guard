@@ -1,0 +1,41 @@
+Push our completed Cognee implementation to the remote feature branch now.
+
+Run git push -u origin feature/cognee-ui.
+
+Verify that both Entire checkpoints have been uploaded successfully and are accessible remotely.
+
+Check Entire mirror status.
+
+Do not merge into main or force push.
+
+Report any errors immediately.
+
+---
+
+We have a hard submission deadline of 3:30 PM. Build a minimal working Streamlit dashboard now. Spend no more than 10 minutes.
+
+Include:
+- Customer account selector.
+- Actual Cognee recall and Karma computation.
+- Karma score and decision.
+- Linked accounts and historical refunds.
+- Knowledge graph from graph_snapshot().
+- Simulated order hold action.
+
+Test A008 (47, HOLD) and A012 (100, OK).
+
+Initialize the demo memory safely, provide launch commands, and add minimal dependencies.
+
+Skip all optional features. Do not change teammates' files.
+
+Commit the UI, verify Entire checkpoint tracking and push to our feature branch once tests pass.
+
+---
+
+<task-notification>
+<task-id>bh0dxz3i7</task-id>
+<tool-use-id>toolu_01JZEkWvNnKuPXcEc2ZBKCsy</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-Patron-karma-fraud-guard/5e50d95a-ed25-4222-a1f1-b5ad8ab176a5/tasks/bh0dxz3i7.output</output-file>
+<status>completed</status>
+<summary>Background command "Drive the live dashboard in Chrome: select accounts and hold an order" completed (exit code 0)</summary>
+</task-notification>
