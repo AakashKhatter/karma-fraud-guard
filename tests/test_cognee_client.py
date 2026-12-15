@@ -53,7 +53,7 @@ class RestartTest(unittest.TestCase):
         store = Path(STORE) / "restart"
         empty = in_new_process(
             "import json, cognee_client as c\n"
-            "try: c.recall('ACC-1008'); print(json.dumps('recalled'))\n"
+            "try: c.recall('A008'); print(json.dumps('recalled'))\n"
             "except c.MemoryNotLoadedError: print(json.dumps('not loaded'))", store)
         self.assertEqual(empty, "not loaded")
 
@@ -71,7 +71,7 @@ class RestartTest(unittest.TestCase):
                 "    assert 'accounts_orders' not in str(f) and 'refunds_tickets' not in str(f)\n"
                 "    return real(f, *a, **k)\n"
                 "builtins.open = io.open = guarded\n"
-                "print(json.dumps(c.recall('ACC-1008')))")
+                "print(json.dumps(c.recall('A008')))")
         evidence = in_new_process(read, store)
         self.assertEqual(karma.compute_karma(evidence).score, 47)
 
@@ -109,30 +109,30 @@ class CogneeClientTest(unittest.TestCase):
                 self.assert_matches_source(account_id)
 
     def test_shared_payment_address_and_ip(self):
-        links = {k["account_id"]: k["shared"] for k in cc.recall("ACC-1007")["linked_accounts"]}
-        self.assertEqual(links, {"ACC-1008": ["address", "payment"],
-                                 "ACC-1009": ["ip", "payment"]})
+        links = {k["account_id"]: k["shared"] for k in cc.recall("A007")["linked_accounts"]}
+        self.assertEqual(links, {"A008": ["address", "payment"],
+                                 "A009": ["ip", "payment"]})
 
     def test_historical_refunds(self):
-        refunds = cc.recall("ACC-1007")["refunds"]
+        refunds = cc.recall("A007")["refunds"]
         self.assertEqual([r["refund_id"] for r in refunds],
-                         ["RF-1007-01", "RF-1007-02", "RF-1007-03", "RF-1007-04"])
+                         ["R004", "R005", "R006", "R007"])
         self.assertEqual(refunds[-1], {
-            "refund_id": "RF-1007-04", "reason": "item_never_arrived", "status": "denied",
-            "created_at": "2026-11-21", "order_id": "ORD-1007-05", "amount": 99.0})
+            "refund_id": "R007", "reason": "item_never_arrived", "status": "denied",
+            "timestamp": "2026-11-21", "order_id": "O022", "amount": 99.0})
 
     def test_clean_account(self):
-        self.assertEqual(cc.recall("ACC-1012"), {
-            "account_id": "ACC-1012", "refunds": [], "pending_order_ids": [],
+        self.assertEqual(cc.recall("A012"), {
+            "account_id": "A012", "refunds": [], "pending_order_ids": [],
             "linked_accounts": []})
 
     def test_unknown_and_malformed_accounts_are_not_clean(self):
         with self.assertRaises(cc.UnknownAccountError):
-            cc.recall("ACC-9999")
-        for bad in ("", "acc-1001", "ACC-1001\n", "ACC-1' OR '1'='1", None):
+            cc.recall("A999")
+        for bad in ("", "a001", "A001\n", "A001' OR '1'='1", None):
             with self.subTest(bad), self.assertRaises(ValueError):
                 cc.recall(bad)
-        orphan = {**REFUNDS["refunds"][0], "refund_id": "RF-9999-01", "account_id": "ACC-9999"}
+        orphan = {**REFUNDS["refunds"][0], "refund_id": "R999", "account_id": "A999"}
         with self.assertRaises(cc.UnknownAccountError):
             cc.remember_refund(orphan)
 
@@ -162,30 +162,50 @@ class CogneeClientTest(unittest.TestCase):
         json.dumps(snapshot)
 
     def test_changed_account_drops_its_old_link(self):
-        original = next(a for a in ACCOUNTS["accounts"] if a["account_id"] == "ACC-1006")
+        original = next(a for a in ACCOUNTS["accounts"] if a["account_id"] == "A006")
         moved = {**original, "address": ACCOUNTS["accounts"][0]["address"]}
         try:
-            self.assertEqual(cc.remember_accounts([moved])["updated"], ["ACC-1006"])
+            self.assertEqual(cc.remember_accounts([moved])["updated"], ["A006"])
             links = {k["account_id"]: k["shared"]
-                     for k in cc.recall("ACC-1006")["linked_accounts"]}
-            self.assertEqual(links, {"ACC-1001": ["address"], "ACC-1005": ["ip"]})
+                     for k in cc.recall("A006")["linked_accounts"]}
+            self.assertEqual(links, {"A001": ["address"], "A005": ["ip"]})
         finally:
             cc.remember_accounts([original])
-        self.assert_matches_source("ACC-1006")
+        self.assert_matches_source("A006")
+
+    def test_addresses_match_only_when_identical(self):
+        original = next(a for a in ACCOUNTS["accounts"] if a["account_id"] == "A012")
+        other = ACCOUNTS["accounts"][0]["address"]
+        try:
+            cc.remember_accounts([{**original, "address": other.lower()}])
+            self.assertEqual(cc.recall("A012")["linked_accounts"], [])
+            cc.remember_accounts([{**original, "address": other}])
+            self.assertEqual([k["account_id"] for k in cc.recall("A012")["linked_accounts"]],
+                             ["A001"])
+        finally:
+            cc.remember_accounts([original])
+        self.assert_matches_source("A012")
+
+    def test_old_account_format_is_rejected(self):
+        original = ACCOUNTS["accounts"][0]
+        for bad in ({"account_id": "ACC-1001"}, {"address": {"address_id": "ADDR-01"}},
+                    {"payment_fingerprint": None}, {"ip_address": "not-an-ip"}):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                cc.remember_accounts([{**original, **bad}])
 
     def test_new_refund_is_remembered_updated_and_forgotten(self):
         refund = EVENTS["EVT-01"]["refund"]
         try:
             report = cc.improve([refund])
-            self.assertEqual(report["refunds"]["added"], ["RF-1009-01"])
+            self.assertEqual(report["refunds"]["added"], ["R018"])
             self.assertTrue(report["stages"])
-            self.assert_matches_source("ACC-1009", REFUNDS["refunds"] + [refund])
+            self.assert_matches_source("A009", REFUNDS["refunds"] + [refund])
             self.assertEqual(cc.remember_refund({**refund, "status": "denied"})["updated"],
-                             ["RF-1009-01"])
-            self.assertEqual([r["status"] for r in cc.recall("ACC-1009")["refunds"]], ["denied"])
+                             ["R018"])
+            self.assertEqual([r["status"] for r in cc.recall("A009")["refunds"]], ["denied"])
         finally:
-            cc.forget_refunds(["RF-1009-01"], reason="test cleanup")
-        self.assert_matches_source("ACC-1009")
+            cc.forget_refunds(["R018"], reason="test cleanup")
+        self.assert_matches_source("A009")
 
     def test_forget_needs_a_reason_keeps_history_and_survives_reload(self):
         event = EVENTS["EVT-02"]
@@ -193,33 +213,33 @@ class CogneeClientTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             cc.forget_refunds(ids, reason=" ")
         try:
-            result = cc.forget_refunds([*ids, "RF-1011-99"], reason=event["story"])
-            self.assertEqual(result, {"forgotten": ids, "not_found": ["RF-1011-99"]})
-            self.assertEqual(karma.compute_karma(cc.recall("ACC-1011")).score, 98)
+            result = cc.forget_refunds([*ids, "R999"], reason=event["story"])
+            self.assertEqual(result, {"forgotten": ids, "not_found": ["R999"]})
+            self.assertEqual(karma.compute_karma(cc.recall("A011")).score, 98)
             log = {e["refund_id"]: e for e in cc.forgotten_refunds()}
             self.assertEqual(log[ids[0]]["reason"], event["story"])
-            self.assertEqual(log[ids[0]]["record"]["account_id"], "ACC-1011")
+            self.assertEqual(log[ids[0]]["record"]["account_id"], "A011")
             self.assertEqual(cc.remember_refunds(REFUNDS)["skipped_forgotten"], ids)
-            self.assertEqual(len(cc.recall("ACC-1011")["refunds"]), 1)
+            self.assertEqual(len(cc.recall("A011")["refunds"]), 1)
         finally:
             for refund in REFUNDS["refunds"]:
                 if refund["refund_id"] in ids:
                     cc.remember_refund(refund)
-        self.assert_matches_source("ACC-1011")
+        self.assert_matches_source("A011")
 
     @unittest.skipUnless(os.environ.get("KARMA_TEST_SEMANTIC") == "1",
                          "set KARMA_TEST_SEMANTIC=1 to run (uses a model)")
     def test_semantic_ticket_search(self):
-        wanted = {"RF-1001-01", "RF-1003-01", "RF-1007-02", "RF-1011-01"}
+        wanted = {"R001", "R002", "R005", "R014"}
         tickets = [r for r in REFUNDS["refunds"] if r["refund_id"] in wanted]
         self.assertEqual(set(cc.remember_tickets(tickets)["remembered"]), wanted)
         self.assertEqual(cc.remember_tickets(tickets)["remembered"], [])
         hits = cc.search_tickets("footwear was the incorrect size", limit=2)
-        self.assertEqual(hits[0]["refund_id"], "RF-1003-01", hits)
-        cc.forget_refunds(["RF-1003-01"], reason="test cleanup")
+        self.assertEqual(hits[0]["refund_id"], "R002", hits)
+        cc.forget_refunds(["R002"], reason="test cleanup")
         hits = cc.search_tickets("footwear was the incorrect size", limit=4)
-        self.assertNotIn("RF-1003-01", [h["refund_id"] for h in hits])
-        cc.remember_refund(next(r for r in tickets if r["refund_id"] == "RF-1003-01"))
+        self.assertNotIn("R002", [h["refund_id"] for h in hits])
+        cc.remember_refund(next(r for r in tickets if r["refund_id"] == "R002"))
 
 
 if __name__ == "__main__":

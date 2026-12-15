@@ -38,7 +38,7 @@ os.environ.setdefault("TELEMETRY_DISABLED", "1")
 RECORDS = [
     {"account_id": "SMOKE-A", "address": "SMOKE-ADDR-1", "ip": "192.0.2.1", "payment": "SMOKE-PM-1",
      "refunds": [{"refund_id": "SMOKE-RF-1", "reason": "item_never_arrived",
-                  "status": "denied", "created_at": "2026-12-01"}]},
+                  "status": "denied", "timestamp": "2026-12-01"}]},
     {"account_id": "SMOKE-B", "address": "SMOKE-ADDR-2", "ip": "192.0.2.2", "payment": "SMOKE-PM-1",
      "refunds": []},
     {"account_id": "SMOKE-C", "address": "SMOKE-ADDR-3", "ip": "192.0.2.3", "payment": "SMOKE-PM-3",
@@ -103,7 +103,7 @@ async def remember() -> None:
             async with open_data_file(item.raw_data_location, mode="r", encoding="utf-8") as f:
                 r = json.loads(f.read())
             refunds = [RefundEvent(name=x["refund_id"], reason=x["reason"], status=x["status"],
-                                   refunded_on=x["created_at"]) for x in r["refunds"]]
+                                   refunded_on=x["timestamp"]) for x in r["refunds"]]
             accounts.append(Account(
                 name=r["account_id"],
                 uses_address=(Edge(relationship_type="USES_ADDRESS"), Address(name=r["address"])),

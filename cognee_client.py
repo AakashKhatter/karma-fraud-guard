@@ -6,7 +6,7 @@ Loading (once), then investigating:
 
     remember_accounts(accounts)          source 1 -> DATASET_ACCOUNTS
     remember_refunds(refunds)            source 2 -> DATASET_REFUNDS
-    evidence = recall("ACC-1008")        pass this to karma.compute_karma
+    evidence = recall("A008")            pass this to karma.compute_karma
     remember_refund(refund)              one new refund
     improve(refunds)                     new evidence + cognee.improve()
     forget_refunds(ids, reason=...)      remove resolved refunds, with an audit record
@@ -67,8 +67,8 @@ SHARED_BY = {
     "USES_PAYMENT": ("SHARES_PAYMENT", "payment"),
 }
 
-_ACCOUNT_ID = re.compile(r"ACC-[0-9]{1,12}")
-_REFUND_ID = re.compile(r"RF-[0-9]{1,12}-[0-9]{1,6}")
+_ACCOUNT_ID = re.compile(r"A[0-9]{3,12}")
+_REFUND_ID = re.compile(r"R[0-9]{3,12}")
 
 
 class MemoryNotLoadedError(RuntimeError):
@@ -169,7 +169,7 @@ def _checked_id(value: Any, pattern: re.Pattern, what: str) -> str:
 
 def _quoted_accounts(account_ids: Iterable[str]) -> str:
     """Account ids as a Cypher list. cognee.recall() takes no query parameters, so
-    only ids matching _ACCOUNT_ID (letters, digits and '-') ever reach a query."""
+    only ids matching _ACCOUNT_ID ("A" and digits) ever reach a query."""
     return "[" + ", ".join(f"'{_checked_id(a, _ACCOUNT_ID, 'account id')}'"
                            for a in account_ids) + "]"
 
@@ -177,20 +177,19 @@ def _quoted_accounts(account_ids: Iterable[str]) -> str:
 # ---------------------------------------------------------------------------
 # Ontology
 # ---------------------------------------------------------------------------
-def _need(record: Mapping[str, Any], *keys: str) -> Any:
-    value: Any = record
-    for key in keys:
-        value = value.get(key) if isinstance(value, Mapping) else None
+def _need(record: Mapping[str, Any], key: str) -> Any:
+    value = record.get(key)
     if value is None or value == "":
-        raise ValueError(f"record is missing {'.'.join(keys)}: {dict(record)!r}")
+        raise ValueError(f"record is missing {key}: {dict(record)!r}")
     return value
 
 
 def _check_account(a: Mapping[str, Any]) -> str:
     account_id = _checked_id(a.get("account_id"), _ACCOUNT_ID, "account id")
-    _need(a, "address", "address_id")
-    _need(a, "payment_method", "fingerprint")
-    ipaddress.ip_address(_need(a, "ip_address"))
+    for key in ("address", "ip_address", "payment_fingerprint"):
+        if not isinstance(_need(a, key), str):
+            raise ValueError(f"{account_id}: {key} must be text, got {a[key]!r}")
+    ipaddress.ip_address(a["ip_address"])
     for order in a.get("orders") or ():
         _need(order, "order_id")
         _need(order, "status")
@@ -200,7 +199,7 @@ def _check_account(a: Mapping[str, Any]) -> str:
 def _check_refund(r: Mapping[str, Any]) -> str:
     refund_id = _checked_id(r.get("refund_id"), _REFUND_ID, "refund id")
     _checked_id(r.get("account_id"), _ACCOUNT_ID, "account id")
-    for key in ("reason", "status", "created_at"):
+    for key in ("reason", "status", "timestamp"):
         _need(r, key)
     return refund_id
 
@@ -211,23 +210,27 @@ def _ontology() -> dict[str, Callable[[dict, str], Any]]:
 
     # identity_fields derives each node id from its name, so the same card, address
     # or account is always the same node however often it is loaded.
-    def meta() -> dict:
-        return {"index_fields": [], "identity_fields": ["name"]}
+    def meta(identity: str = "name") -> dict:
+        return {"index_fields": [], "identity_fields": [identity]}
+
+    # Cognee lowercases and trims identity values. Addresses and fingerprints must
+    # match exactly, so those nodes are identified by a hash of the exact text.
+    def exact(text: str) -> str:
+        return hashlib.sha256(text.encode()).hexdigest()
 
     class Address(DataPoint):
-        name: str  # address_id
-        display: str
-        metadata: dict = meta()
+        name: str
+        exact_key: str
+        metadata: dict = meta("exact_key")
 
     class IPAddress(DataPoint):
         name: str
         metadata: dict = meta()
 
     class PaymentMethod(DataPoint):
-        name: str  # fingerprint
-        payment_method_id: str
-        display: str
-        metadata: dict = meta()
+        name: str  # payment_fingerprint
+        exact_key: str
+        metadata: dict = meta("exact_key")
 
     class RefundEvent(DataPoint):
         name: str  # refund_id
@@ -246,19 +249,15 @@ def _ontology() -> dict[str, Callable[[dict, str], Any]]:
         metadata: dict = meta()
 
     def account_nodes(a: dict, digest: str) -> Any:
-        address, card = a["address"], a["payment_method"]
+        address, card = a["address"], a["payment_fingerprint"]
         return Account(
             name=a["account_id"], record_json=json.dumps(a), record_hash=digest,
-            uses_address=(Edge(relationship_type="USES_ADDRESS"), Address(
-                name=address["address_id"],
-                display=", ".join(str(address[k]) for k in ("line1", "city", "region")
-                                  if address.get(k)) or address["address_id"])),
+            uses_address=(Edge(relationship_type="USES_ADDRESS"),
+                          Address(name=address, exact_key=exact(address))),
             uses_ip=(Edge(relationship_type="USES_IP"),
                      IPAddress(name=str(ipaddress.ip_address(a["ip_address"])))),
-            uses_payment=(Edge(relationship_type="USES_PAYMENT"), PaymentMethod(
-                name=card["fingerprint"],
-                payment_method_id=str(card.get("payment_method_id") or ""),
-                display=f"{card.get('brand', 'card')} ending {card.get('last4', '????')}")))
+            uses_payment=(Edge(relationship_type="USES_PAYMENT"),
+                          PaymentMethod(name=card, exact_key=exact(card))))
 
     def refund_nodes(r: dict, digest: str) -> Any:
         return Account(name=r["account_id"], requested=(
@@ -319,6 +318,10 @@ async def _ingest(dataset: str, records: dict[str, dict], skip: frozenset[str] =
     from cognee.tasks.storage import add_data_points
 
     stored = await _stored_hashes(dataset)
+    id_format = _ACCOUNT_ID if dataset == DATASET_ACCOUNTS else _REFUND_ID
+    if not all(id_format.fullmatch(i) for i in stored):
+        raise RuntimeError(f"{_store} holds records in an older id format. Mixing formats would "
+                           "link unrelated accounts; set KARMA_COGNEE_DIR to a new folder.")
     digests = {record_id: _digest(r) for record_id, r in records.items()}
     skipped = sorted(i for i in records if i in skip and i not in stored)
     write = {i: r for i, r in records.items()
@@ -394,7 +397,7 @@ def remember_refund(refund: Mapping[str, Any]) -> dict:
 # ---------------------------------------------------------------------------
 def _refund_evidence(r: Mapping[str, Any]) -> dict:
     return {key: r.get(key) for key in
-            ("refund_id", "reason", "status", "created_at", "order_id", "amount")}
+            ("refund_id", "reason", "status", "timestamp", "order_id", "amount")}
 
 
 async def _recall(account_id: str) -> dict:
@@ -423,7 +426,7 @@ async def _recall(account_id: str) -> dict:
         refunds.setdefault(owner, []).append(
             _refund_evidence(json.loads(json.loads(properties)["record_json"])))
     for rows in refunds.values():
-        rows.sort(key=lambda r: (r["created_at"], r["refund_id"]))
+        rows.sort(key=lambda r: (r["timestamp"], r["refund_id"]))
 
     return {
         "account_id": account_id,
@@ -460,16 +463,10 @@ async def _graph_snapshot() -> dict:
                 nodes[source] = {"id": source, "type": "Account",
                                  "label": account.get("name") or a_name,
                                  "properties": {"account_id": a_name,
-                                                "created_at": account.get("created_at"),
                                                 "orders": account.get("orders") or []}}
-            properties = json.loads(raw_target)
-            if kind == "RefundEvent":
-                details = json.loads(properties["record_json"])
-                label = name
-            else:
-                details = {k: properties[k] for k in ("payment_method_id",) if k in properties}
-                label = properties.get("display") or name
-            nodes[target] = {"id": target, "type": kind, "label": label, "properties": details}
+            details = (json.loads(json.loads(raw_target)["record_json"])
+                       if kind == "RefundEvent" else {})
+            nodes[target] = {"id": target, "type": kind, "label": name, "properties": details}
             edges.append({"source": source, "target": target, "type": relation,
                           "inferred": False})
             if relation in SHARED_BY:
@@ -631,7 +628,7 @@ def forgotten_refunds() -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# CLI: python cognee_client.py load | recall ACC-1008 | snapshot | search "..."
+# CLI: python cognee_client.py load | recall A008 | snapshot | search "..."
 # ---------------------------------------------------------------------------
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Karma Fraud-Guard memory.")
@@ -657,7 +654,7 @@ def main(argv: list[str] | None = None) -> int:
             output = graph_snapshot()
         else:
             output = search_tickets(args.query)
-    except (ValueError, LookupError, MemoryNotLoadedError, MemoryBusyError) as error:
+    except (ValueError, LookupError, RuntimeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     print(json.dumps(output, indent=2))
