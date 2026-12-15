@@ -1,0 +1,248 @@
+We are building Karma Fraud-Guard for the Agentic AI Hackathon.
+
+I am responsible for:
+- Person B: Cognee integration (cognee_client.py)
+- Person D: UI and demo
+
+Entire is enabled locally to track our coding sessions.
+
+First, inspect the repository and read CLAUDE.md if available. Understand the existing project structure, dependencies, and teammate implementations.
+
+Our agreed core ontology:
+- Account
+- Address
+- IPAddress
+- PaymentMethod
+- RefundEvent
+
+Direct relationships:
+- USES_ADDRESS
+- USES_IP
+- USES_PAYMENT
+- REQUESTED
+
+Inferred relationships:
+- SHARES_ADDRESS
+- SHARES_IP
+- SHARES_PAYMENT
+
+We have two synthetic data sources:
+- Accounts and order history
+- Refund history and support tickets
+
+For this first task:
+1. Inspect the installed Cognee version and its available Python APIs.
+2. Check the existing environment configuration and dependencies.
+3. Create an isolated Cognee smoke test that demonstrates remember and recall using synthetic customer data.
+4. Verify that memory persists across separate Python executions without re-ingesting data.
+5. Explain the proposed implementation plan for cognee_client.py.
+
+Constraints:
+- Do not modify other teammates' files.
+- Do not implement Karma scoring or UI yet.
+- Do not invent Cognee APIs. Verify them against the installed package or official documentation.
+- Never hardcode or commit API keys.
+- Keep the smoke-test memory separate from the production demo dataset.
+- Report any blockers before proceeding to the full implementation.
+
+---
+
+/login
+
+---
+
+We are building Karma Fraud-Guard for the Agentic AI Hackathon.
+
+I am responsible for:
+- Person B: Cognee integration (cognee_client.py)
+- Person D: UI and demo
+
+Entire is enabled locally to track our coding sessions.
+
+First, inspect the repository and read CLAUDE.md if available. Understand the existing project structure, dependencies, and teammate implementations.
+
+Our agreed core ontology:
+- Account
+- Address
+- IPAddress
+- PaymentMethod
+- RefundEvent
+
+Direct relationships:
+- USES_ADDRESS
+- USES_IP
+- USES_PAYMENT
+- REQUESTED
+
+Inferred relationships:
+- SHARES_ADDRESS
+- SHARES_IP
+- SHARES_PAYMENT
+
+We have two synthetic data sources:
+- Accounts and order history
+- Refund history and support tickets
+
+For this first task:
+1. Inspect the installed Cognee version and its available Python APIs.
+2. Check the existing environment configuration and dependencies.
+3. Create an isolated Cognee smoke test that demonstrates remember and recall using synthetic customer data.
+4. Verify that memory persists across separate Python executions without re-ingesting data.
+5. Explain the proposed implementation plan for cognee_client.py.
+
+Constraints:
+- Do not modify other teammates' files.
+- Do not implement Karma scoring or UI yet.
+- Do not invent Cognee APIs. Verify them against the installed package or official documentation.
+- Never hardcode or commit API keys.
+- Keep the smoke-test memory separate from the production demo dataset.
+- Report any blockers before proceeding to the full implementation.
+
+---
+
+<task-notification>
+<task-id>buwbniahh</task-id>
+<tool-use-id>toolu_01Lb6mea3gJAZ4ZGd2Mui7jD</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-Patron-karma-fraud-guard/5e50d95a-ed25-4222-a1f1-b5ad8ab176a5/tasks/buwbniahh.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the Cognee smoke test end to end" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bd9is8j8i</task-id>
+<tool-use-id>toolu_01MYqYDEzymii4YWFb41t9zF</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-Patron-karma-fraud-guard/5e50d95a-ed25-4222-a1f1-b5ad8ab176a5/tasks/bd9is8j8i.output</output-file>
+<status>completed</status>
+<summary>Background command "Probe forget, improve, latency and concurrent access on smoke storage, then run teammates' tests" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+Proceed with implementing cognee_client.py.
+
+Approved decisions:
+
+1. Use deterministic ingestion for structured account identifiers and refund records. Exact matching is required for addresses, IP addresses and payment fingerprints.
+
+2. Use the existing proposed dataset names:
+   - karma_fraud_guard_accounts
+   - karma_fraud_guard_refunds
+
+Keep these configurable constants and confirm compatibility with the existing synthetic data generator.
+
+3. Use a hybrid Cognee memory approach. Implement deterministic graph ingestion and retrieval first. Also implement Cognee remember() and recall() or supported semantic search for historical refund reasons and support ticket messages. I will configure the OpenAI API key separately.
+
+4. Preserve the agreed ontology:
+   - Account
+   - Address
+   - IPAddress
+   - PaymentMethod
+   - RefundEvent
+
+Preserve the four direct relationships and three inferred SHARES_* relationships defined in CLAUDE.md.
+
+5. Implement the proposed functions:
+   - remember_accounts()
+   - remember_refunds()
+   - remember_refund()
+   - recall(account_id)
+   - improve()
+   - forget_refunds(refund_ids)
+   - graph_snapshot()
+
+6. Ensure recall(account_id) returns the exact evidence structure expected by karma.py. Do not implement or modify the scoring formula.
+
+7. Retrieve historical evidence from persistent Cognee storage at runtime. Do not fall back to reading the original JSON files during investigations. Cognee must be load-bearing.
+
+8. Make ingestion idempotent. Repeated ingestion must not duplicate accounts, refund events or relationships.
+
+9. Validate account identifiers and use parameterized Cypher queries wherever supported. Shared identifiers are evidence of a possible connection, not proof of fraud or common ownership.
+
+10. Implement improve and forget using verified Cognee APIs. Do not silently delete legitimate investigation history.
+
+11. Write and execute tests covering:
+   - Ingestion of both data sources
+   - Shared payment, address and IP detection
+   - Historical refund retrieval
+   - Clean accounts
+   - Unknown accounts
+   - Duplicate ingestion
+   - Graph snapshot for the UI
+   - Persistent recall after restarting Python
+
+12. If the OpenAI key is unavailable, continue implementing and testing the deterministic path. Clearly identify semantic functionality that remains untested.
+
+Do not modify Person A's data generator or Person C's karma.py without coordinating with them.
+
+Keep the implementation simple and prioritize a working end-to-end hackathon demo.
+
+When finished, report the files changed, test results, public function signatures, example recall output and remaining blockers.
+
+---
+
+<task-notification>
+<task-id>b0auqxr4n</task-id>
+<tool-use-id>toolu_018MLrxy429AxdZshLWYpvwY</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-Patron-karma-fraud-guard/5e50d95a-ed25-4222-a1f1-b5ad8ab176a5/tasks/b0auqxr4n.output</output-file>
+<status>completed</status>
+<summary>Background command "Probe keyless remember, empty-graph recall and row limits in scratch storage" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bg4cxcuku</task-id>
+<tool-use-id>toolu_012uQParfuFozAHEtCx3HRWa</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-Patron-karma-fraud-guard/5e50d95a-ed25-4222-a1f1-b5ad8ab176a5/tasks/bg4cxcuku.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the Cognee client tests" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+Continue from the running Cognee integration tests.
+
+1. Wait for all tests to finish and report the actual results.
+2. Fix any failing tests.
+3. Run the existing karma.py tests to ensure compatibility with Person C's implementation.
+4. Demonstrate recall for one suspicious account and one clean account using the actual synthetic data generator.
+5. Show the exact JSON returned by recall() and graph_snapshot().
+6. Verify that recall() works in a fresh Python process without re-ingesting the data.
+7. Provide the exact public function signatures, including whether each function is synchronous or asynchronous.
+8. Provide the commands needed to initialize the production demo datasets and run an investigation.
+9. Confirm whether semantic retrieval, improve() and forget_refunds() have actually been tested.
+10. Check that API keys, virtual environments, model weights and local database files are excluded from Git.
+
+Do not start implementing the UI yet. Do not modify other teammates' files.
+
+Provide a final concise implementation report, including test counts, failures and remaining blockers.
+
+---
+
+<task-notification>
+<task-id>bwwpcq37y</task-id>
+<tool-use-id>toolu_01MYCpQXC1CJyDnqdFWsVLH6</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-Patron-karma-fraud-guard/5e50d95a-ed25-4222-a1f1-b5ad8ab176a5/tasks/bwwpcq37y.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the semantic ticket test with local models" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>b73oavkbr</task-id>
+<tool-use-id>toolu_01JQ9SKu567mwLkaFZwnysFr</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-Patron-karma-fraud-guard/5e50d95a-ed25-4222-a1f1-b5ad8ab176a5/tasks/b73oavkbr.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the whole test suite the supported way" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+Verify that we are on my feature branch. Commit our completed Cognee implementation locally, including cognee_client.py, tests/test_cognee_client.py and tests/smoke_cognee.py.
+
+Verify that Entire captured the checkpoint.
+
+Do not push, pull or merge anything yet.
