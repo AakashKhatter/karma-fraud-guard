@@ -10,14 +10,14 @@
       "dataset_name": "karma_fraud_guard_refunds",
       "account_id": "A009",
       "refund": {
-        "refund_id": "R018",
+        "refund_id": "R023",
         "account_id": "A009",
         "order_id": "O028",
-        "timestamp": "2026-12-15",
-        "reason": "item_never_arrived",
-        "status": "pending",
         "amount": 99.0,
-        "description": "Speaker never arrived."
+        "reason": "Item never arrived",
+        "support_message": "Speaker never arrived.",
+        "timestamp": "2026-12-15",
+        "outcome": "PENDING"
       },
       "story": "A recently opened account files its first never-arrived claim."
     },
@@ -28,9 +28,9 @@
       "dataset_name": "karma_fraud_guard_refunds",
       "account_id": "A011",
       "refund_ids": [
-        "R015",
-        "R016",
-        "R017"
+        "R019",
+        "R020",
+        "R021"
       ],
       "story": "The carrier confirms the three parcels were lost at its Chicago hub, so the claims were genuine."
     }
