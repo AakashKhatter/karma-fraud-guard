@@ -10,16 +10,16 @@ gen = load_generator()
 
 # Expected outcome of the synthetic scenario under the proposed formula.
 EXPECTED = {
-    "A001": (98, "ok"), "A002": (100, "ok"), "A003": (98, "ok"),
-    "A004": (100, "ok"), "A005": (98, "ok"), "A006": (100, "ok"),
+    "A001": (98, "ok"), "A002": (96, "ok"), "A003": (98, "ok"),
+    "A004": (98, "ok"), "A005": (98, "ok"), "A006": (98, "ok"),
     "A007": (48, "hold"), "A008": (47, "hold"), "A009": (65, "watch"),
-    "A010": (56, "hold"), "A011": (59, "hold"), "A012": (100, "ok"),
+    "A010": (56, "hold"), "A011": (59, "hold"), "A012": (98, "ok"),
 }
 
 
-def inr(refund_id, timestamp=None, status="approved"):
-    return {"refund_id": refund_id, "reason": "item_never_arrived",
-            "status": status, "timestamp": timestamp}
+def inr(refund_id, timestamp=None, outcome="APPROVED"):
+    return {"refund_id": refund_id, "reason": "Item never arrived",
+            "outcome": outcome, "timestamp": timestamp}
 
 
 class ScenarioTest(unittest.TestCase):
@@ -85,7 +85,7 @@ class FormulaTest(unittest.TestCase):
         self.assertEqual(once.score, twice.score)
 
     def test_relation_names_and_split_links_are_merged(self):
-        bad = [inr(f"n{i}", f"2026-01-0{i}", "denied") for i in range(1, 5)]
+        bad = [inr(f"n{i}", f"2026-01-0{i}", "CONFIRMED_ABUSE") for i in range(1, 5)]
         split = karma.compute_karma({"account_id": "X", "linked_accounts": [
             {"account_id": "Y", "shared": ["SHARES_ADDRESS"], "refunds": bad},
             {"account_id": "Y", "shared": "shares_payment", "refunds": bad}]})
@@ -95,14 +95,14 @@ class FormulaTest(unittest.TestCase):
         self.assertEqual(split.score, 65)
 
     def test_linkage_penalty_is_capped(self):
-        bad = [inr(f"n{i}", f"2026-01-0{i}", "denied") for i in range(1, 5)]
+        bad = [inr(f"n{i}", f"2026-01-0{i}", "CONFIRMED_ABUSE") for i in range(1, 5)]
         links = [{"account_id": f"Y{i}", "shared": ["address", "ip", "payment"], "refunds": bad}
                  for i in range(3)]
         result = karma.compute_karma({"account_id": "X", "linked_accounts": links})
         self.assertEqual(result.score, 100 - karma.LINK_PENALTY_CAP)
 
     def test_score_never_goes_below_zero(self):
-        many = [inr(f"r{i}", status="denied") for i in range(20)]
+        many = [inr(f"r{i}", outcome="CONFIRMED_ABUSE") for i in range(20)]
         self.assertEqual(karma.compute_karma({"account_id": "X", "refunds": many}).score, 0)
 
     def test_contract_violations_fail_loudly(self):

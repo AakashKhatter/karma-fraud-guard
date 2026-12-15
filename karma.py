@@ -25,8 +25,8 @@ A dict (or AccountEvidence) shaped like this:
     {
       "account_id": "A008",
       "refunds": [                                # this account's refunds
-        {"refund_id": "R008", "reason": "item_never_arrived",
-         "status": "approved", "timestamp": "2026-09-06",
+        {"refund_id": "R012", "reason": "Item never arrived",
+         "outcome": "APPROVED", "timestamp": "2026-09-06",
          "order_id": "O024", "amount": 110.0}
       ],
       "pending_order_ids": ["O027"],              # orders the action can hold
@@ -37,8 +37,10 @@ A dict (or AccountEvidence) shaped like this:
       ]
     }
 
-Field names follow the team's Account.json and data/refunds_tickets.json.
+Field names follow the team's accounts.json and refunds.json formats.
 "pending_order_ids" are the account's orders whose status is "pending".
+reason and outcome are matched ignoring case, spaces and hyphens, so
+"Item never arrived" and "item_never_arrived" are the same reason.
 
 Required: account_id; refund_id and reason on each refund; account_id and a
 non-empty shared on each linked account. timestamp (ISO date) is needed to
@@ -49,9 +51,9 @@ that returns the same node twice does not double-count.
 Formula (PROPOSED: the karma formula is still an open team question)
 --------------------------------------------------------------------
 Refund karma, from the account's own refunds, starting at 100:
-    -8   each item_never_arrived claim
-    -2   each other refund (damaged, wrong_item, not_as_described, ...)
-    -5   extra for each claim with status "denied"
+    -8   each "Item never arrived" claim
+    -2   each other refund (Damaged, Wrong item, Not as described, ...)
+    -5   extra for each claim with outcome CONFIRMED_ABUSE
     -15  once, if 3+ never-arrived claims fall within 30 days
 
 Linkage, applied for each linked account that is "risky": its own refund
@@ -84,7 +86,7 @@ from typing import Any, Iterable, Mapping
 START_SCORE = 100
 INR_PENALTY = 8
 OTHER_REFUND_PENALTY = 2
-DENIED_PENALTY = 5
+CONFIRMED_ABUSE_PENALTY = 5
 CLUSTER_MIN_CLAIMS = 3
 CLUSTER_WINDOW_DAYS = 30
 CLUSTER_PENALTY = 15
@@ -94,8 +96,9 @@ RISKY_NEIGHBOR_BELOW = 80
 WATCH_BELOW = 80
 ACTION_THRESHOLD = 60
 
-INR = "item_never_arrived"
-DENIED = "denied"
+# Normalised forms of the team's values (see _norm)
+INR = "item_never_arrived"            # reason "Item never arrived"
+CONFIRMED_ABUSE = "confirmed_abuse"   # outcome "CONFIRMED_ABUSE"
 
 BAND_OK = "ok"
 BAND_WATCH = "watch"
@@ -148,7 +151,7 @@ def _require(d: Mapping[str, Any], key: str, what: str) -> Any:
 class Refund:
     refund_id: str
     reason: str
-    status: str = "unknown"
+    outcome: str = "unknown"
     timestamp: date | None = None
     order_id: str | None = None
     amount: float | None = None
@@ -161,7 +164,7 @@ class Refund:
         return cls(
             refund_id=str(_require(d, "refund_id", "refund")),
             reason=_norm(_require(d, "reason", "refund"), "unknown"),
-            status=_norm(d.get("status"), "unknown"),
+            outcome=_norm(d.get("outcome"), "unknown"),
             timestamp=_parse_date(d.get("timestamp")),
             order_id=d.get("order_id"),
             amount=float(amount) if amount is not None else None,
@@ -242,7 +245,7 @@ class AccountEvidence:
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Deduction:
-    code: str      # refund_inr, refund_other, refund_denied, inr_cluster, link_*, link_cap
+    code: str      # refund_inr, refund_other, confirmed_abuse, inr_cluster, link_*, link_cap
     points: int    # subtracted from the score; negative for link_cap (points given back)
     detail: str    # human-readable reason, safe to show in the UI
 
@@ -317,9 +320,9 @@ def refund_karma(refunds: Iterable[Mapping[str, Any] | Refund]) -> tuple[int, li
         else:
             deductions.append(Deduction("refund_other", OTHER_REFUND_PENALTY,
                                         f"{r.refund_id}: refund ({r.reason.replace('_', ' ')})"))
-        if r.status == DENIED:
-            deductions.append(Deduction("refund_denied", DENIED_PENALTY,
-                                        f"{r.refund_id}: claim was denied"))
+        if r.outcome == CONFIRMED_ABUSE:
+            deductions.append(Deduction("confirmed_abuse", CONFIRMED_ABUSE_PENALTY,
+                                        f"{r.refund_id}: claim confirmed as abuse"))
     cluster = _inr_cluster(refunds)
     if cluster:
         span = (cluster[-1].timestamp - cluster[0].timestamp).days
