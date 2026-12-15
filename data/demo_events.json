@@ -8,29 +8,29 @@
       "type": "new_refund",
       "cognee_op": "remember",
       "dataset_name": "karma_fraud_guard_refunds",
-      "account_id": "ACC-1009",
+      "account_id": "A009",
       "refund": {
-        "refund_id": "RF-1009-01",
-        "account_id": "ACC-1009",
-        "order_id": "ORD-1009-01",
-        "created_at": "2026-12-15",
+        "refund_id": "R018",
+        "account_id": "A009",
+        "order_id": "O028",
+        "timestamp": "2026-12-15",
         "reason": "item_never_arrived",
         "status": "pending",
         "amount": 99.0,
         "description": "Speaker never arrived."
       },
-      "story": "A week-old account files its first never-arrived claim."
+      "story": "A recently opened account files its first never-arrived claim."
     },
     {
       "event_id": "EVT-02",
       "type": "refunds_confirmed_legit",
       "cognee_op": "forget",
       "dataset_name": "karma_fraud_guard_refunds",
-      "account_id": "ACC-1011",
+      "account_id": "A011",
       "refund_ids": [
-        "RF-1011-02",
-        "RF-1011-03",
-        "RF-1011-04"
+        "R015",
+        "R016",
+        "R017"
       ],
       "story": "The carrier confirms the three parcels were lost at its Chicago hub, so the claims were genuine."
     }
