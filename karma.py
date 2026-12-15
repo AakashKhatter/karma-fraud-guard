@@ -23,23 +23,26 @@ Input contract: what cognee_client.recall(account_id) should return
 A dict (or AccountEvidence) shaped like this:
 
     {
-      "account_id": "ACC-1008",
+      "account_id": "A008",
       "refunds": [                                # this account's refunds
-        {"refund_id": "RF-1008-01", "reason": "item_never_arrived",
-         "status": "approved", "created_at": "2026-09-06",
-         "order_id": "ORD-1008-01", "amount": 110.0}
+        {"refund_id": "R008", "reason": "item_never_arrived",
+         "status": "approved", "timestamp": "2026-09-06",
+         "order_id": "O024", "amount": 110.0}
       ],
-      "pending_order_ids": ["ORD-1008-04"],       # orders the action can hold
+      "pending_order_ids": ["O027"],              # orders the action can hold
       "linked_accounts": [                        # accounts sharing a node
-        {"account_id": "ACC-1007",
+        {"account_id": "A007",
          "shared": ["address", "payment"],        # or SHARES_ADDRESS, ...
-         "refunds": [ ...ACC-1007's refunds, same shape... ]}
+         "refunds": [ ...A007's refunds, same shape... ]}
       ]
     }
 
+Field names follow the team's Account.json and data/refunds_tickets.json.
+"pending_order_ids" are the account's orders whose status is "pending".
+
 Required: account_id; refund_id and reason on each refund; account_id and a
-non-empty shared on each linked account. created_at is needed to detect a
-never-arrived cluster; refunds without it still count individually. Duplicate
+non-empty shared on each linked account. timestamp (ISO date) is needed to
+detect a never-arrived cluster; refunds without it still count individually. Duplicate
 refunds (same refund_id) and repeated linked accounts are merged, so a recall
 that returns the same node twice does not double-count.
 
@@ -146,7 +149,7 @@ class Refund:
     refund_id: str
     reason: str
     status: str = "unknown"
-    created_at: date | None = None
+    timestamp: date | None = None
     order_id: str | None = None
     amount: float | None = None
 
@@ -159,7 +162,7 @@ class Refund:
             refund_id=str(_require(d, "refund_id", "refund")),
             reason=_norm(_require(d, "reason", "refund"), "unknown"),
             status=_norm(d.get("status"), "unknown"),
-            created_at=_parse_date(d.get("created_at")),
+            timestamp=_parse_date(d.get("timestamp")),
             order_id=d.get("order_id"),
             amount=float(amount) if amount is not None else None,
         )
@@ -291,12 +294,12 @@ def band_for(score: int) -> str:
 
 def _inr_cluster(refunds: Iterable[Refund]) -> list[Refund]:
     """The largest set of never-arrived claims inside one CLUSTER_WINDOW_DAYS window."""
-    dated = sorted((r for r in refunds if r.reason == INR and r.created_at),
-                   key=lambda r: (r.created_at, r.refund_id))
+    dated = sorted((r for r in refunds if r.reason == INR and r.timestamp),
+                   key=lambda r: (r.timestamp, r.refund_id))
     best: list[Refund] = []
     start = 0
     for end in range(len(dated)):
-        while (dated[end].created_at - dated[start].created_at).days > CLUSTER_WINDOW_DAYS:
+        while (dated[end].timestamp - dated[start].timestamp).days > CLUSTER_WINDOW_DAYS:
             start += 1
         if end - start + 1 > len(best):
             best = dated[start:end + 1]
@@ -307,7 +310,7 @@ def refund_karma(refunds: Iterable[Mapping[str, Any] | Refund]) -> tuple[int, li
     """Score from an account's own refunds only (no linkage)."""
     refunds = _unique_refunds(refunds)
     deductions: list[Deduction] = []
-    for r in sorted(refunds, key=lambda r: (r.created_at or date.min, r.refund_id)):
+    for r in sorted(refunds, key=lambda r: (r.timestamp or date.min, r.refund_id)):
         if r.reason == INR:
             deductions.append(Deduction("refund_inr", INR_PENALTY,
                                         f"{r.refund_id}: item-never-arrived claim"))
@@ -319,7 +322,7 @@ def refund_karma(refunds: Iterable[Mapping[str, Any] | Refund]) -> tuple[int, li
                                         f"{r.refund_id}: claim was denied"))
     cluster = _inr_cluster(refunds)
     if cluster:
-        span = (cluster[-1].created_at - cluster[0].created_at).days
+        span = (cluster[-1].timestamp - cluster[0].timestamp).days
         ids = ", ".join(r.refund_id for r in cluster)
         deductions.append(Deduction(
             "inr_cluster", CLUSTER_PENALTY,

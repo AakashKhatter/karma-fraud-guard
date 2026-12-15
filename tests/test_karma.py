@@ -10,16 +10,16 @@ gen = load_generator()
 
 # Expected outcome of the synthetic scenario under the proposed formula.
 EXPECTED = {
-    "ACC-1001": (98, "ok"), "ACC-1002": (100, "ok"), "ACC-1003": (98, "ok"),
-    "ACC-1004": (100, "ok"), "ACC-1005": (98, "ok"), "ACC-1006": (100, "ok"),
-    "ACC-1007": (48, "hold"), "ACC-1008": (47, "hold"), "ACC-1009": (65, "watch"),
-    "ACC-1010": (56, "hold"), "ACC-1011": (59, "hold"), "ACC-1012": (100, "ok"),
+    "A001": (98, "ok"), "A002": (100, "ok"), "A003": (98, "ok"),
+    "A004": (100, "ok"), "A005": (98, "ok"), "A006": (100, "ok"),
+    "A007": (48, "hold"), "A008": (47, "hold"), "A009": (65, "watch"),
+    "A010": (56, "hold"), "A011": (59, "hold"), "A012": (100, "ok"),
 }
 
 
-def inr(refund_id, created_at=None, status="approved"):
+def inr(refund_id, timestamp=None, status="approved"):
     return {"refund_id": refund_id, "reason": "item_never_arrived",
-            "status": status, "created_at": created_at}
+            "status": status, "timestamp": timestamp}
 
 
 class ScenarioTest(unittest.TestCase):
@@ -39,27 +39,27 @@ class ScenarioTest(unittest.TestCase):
                 self.assertEqual((result.score, result.band), (score, band), result.explain())
 
     def test_alt_account_is_held_because_of_linkage(self):
-        result = self.score("ACC-1008")
+        result = self.score("A008")
         self.assertEqual(result.refund_score, 82)  # fine on its own refunds
         codes = {d.code for d in result.deductions}
         self.assertTrue({"link_address", "link_payment"} <= codes)
         self.assertNotIn("link_ip", codes)
 
     def test_household_link_costs_nothing(self):
-        for account_id in ("ACC-1005", "ACC-1006"):
+        for account_id in ("A005", "A006"):
             codes = {d.code for d in self.score(account_id).deductions}
             self.assertFalse(any(c.startswith("link_") for c in codes), account_id)
 
     def test_new_claim_pushes_fresh_account_into_hold(self):
         event = self.events["EVT-01"]
-        result = self.score("ACC-1009", self.refunds + [event["refund"]])
+        result = self.score("A009", self.refunds + [event["refund"]])
         self.assertEqual((result.score, result.band), (57, "hold"), result.explain())
-        self.assertEqual(result.pending_order_ids, ("ORD-1009-02",))
+        self.assertEqual(result.pending_order_ids, ("O029",))
 
     def test_forgetting_genuine_claims_restores_karma(self):
         forgotten = set(self.events["EVT-02"]["refund_ids"])
         remaining = [r for r in self.refunds if r["refund_id"] not in forgotten]
-        result = self.score("ACC-1011", remaining)
+        result = self.score("A011", remaining)
         self.assertEqual((result.score, result.band), (98, "ok"), result.explain())
 
     def test_no_memory_means_no_signal(self):
@@ -113,7 +113,7 @@ class FormulaTest(unittest.TestCase):
             karma.compute_karma({"account_id": "X", "refunds": [{"reason": "damaged"}]})
         with self.assertRaises(ValueError):
             karma.compute_karma({"account_id": "X", "refunds": [
-                {"refund_id": "a", "reason": "damaged", "created_at": "Nov 3"}]})
+                {"refund_id": "a", "reason": "damaged", "timestamp": "Nov 3"}]})
 
 
 class EnforceTest(unittest.TestCase):
@@ -124,17 +124,17 @@ class EnforceTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def result(self, score, pending=("ORD-1",)):
-        return karma.KarmaResult("ACC-X", score, score, karma.band_for(score), (), tuple(pending))
+    def result(self, score, pending=("O999",)):
+        return karma.KarmaResult("A999", score, score, karma.band_for(score), (), tuple(pending))
 
     def test_hold_then_release(self):
         held = karma.enforce(self.result(40), self.db)
-        self.assertEqual((held.kind, held.order_ids), ("hold", ("ORD-1",)))
-        self.assertEqual([o["order_id"] for o in karma.list_held_orders(self.db)], ["ORD-1"])
-        self.assertEqual([a["account_id"] for a in karma.list_flagged_accounts(self.db)], ["ACC-X"])
+        self.assertEqual((held.kind, held.order_ids), ("hold", ("O999",)))
+        self.assertEqual([o["order_id"] for o in karma.list_held_orders(self.db)], ["O999"])
+        self.assertEqual([a["account_id"] for a in karma.list_flagged_accounts(self.db)], ["A999"])
 
         released = karma.enforce(self.result(90), self.db)
-        self.assertEqual((released.kind, released.order_ids), ("release", ("ORD-1",)))
+        self.assertEqual((released.kind, released.order_ids), ("release", ("O999",)))
         self.assertEqual(karma.list_held_orders(self.db), [])
         self.assertEqual(karma.list_flagged_accounts(self.db), [])
         self.assertEqual(len(karma.list_held_orders(self.db, include_released=True)), 1)
