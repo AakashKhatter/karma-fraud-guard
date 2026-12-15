@@ -1,0 +1,619 @@
+{
+  "dataset_name": "karma_fraud_guard_accounts",
+  "as_of": "2026-12-15",
+  "synthetic": true,
+  "accounts": [
+    {
+      "account_id": "ACC-1001",
+      "name": "Maya Chen",
+      "email": "maya.chen@example.com",
+      "created_at": "2024-03-12",
+      "address": {
+        "address_id": "ADDR-01",
+        "line1": "14 Larkspur Lane",
+        "city": "Portland",
+        "region": "OR",
+        "postal_code": "97201",
+        "country": "US"
+      },
+      "ip_address": "198.51.100.11",
+      "payment_method": {
+        "payment_method_id": "PM-01",
+        "brand": "visa",
+        "last4": "1881",
+        "fingerprint": "fp_251edfdce5ae9e5d"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1001-01",
+          "placed_at": "2026-08-02",
+          "sku": "SKU-MUG",
+          "item": "Ceramic mug set",
+          "amount": 24.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1001-02",
+          "placed_at": "2026-10-14",
+          "sku": "SKU-LAMP",
+          "item": "Desk lamp",
+          "amount": 39.5,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1001-03",
+          "placed_at": "2026-12-10",
+          "sku": "SKU-SHOE",
+          "item": "Running shoes",
+          "amount": 89.0,
+          "status": "shipped"
+        }
+      ]
+    },
+    {
+      "account_id": "ACC-1002",
+      "name": "Daniel Okafor",
+      "email": "daniel.okafor@example.net",
+      "created_at": "2023-11-05",
+      "address": {
+        "address_id": "ADDR-02",
+        "line1": "2210 Cedar Hollow Dr",
+        "city": "Austin",
+        "region": "TX",
+        "postal_code": "78704",
+        "country": "US"
+      },
+      "ip_address": "198.51.100.12",
+      "payment_method": {
+        "payment_method_id": "PM-02",
+        "brand": "mastercard",
+        "last4": "5320",
+        "fingerprint": "fp_c80c03fb2c9535f4"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1002-01",
+          "placed_at": "2026-06-18",
+          "sku": "SKU-BKPK",
+          "item": "Backpack",
+          "amount": 59.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1002-02",
+          "placed_at": "2026-09-01",
+          "sku": "SKU-SPKR",
+          "item": "Bluetooth speaker",
+          "amount": 99.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1002-03",
+          "placed_at": "2026-11-11",
+          "sku": "SKU-JCKT",
+          "item": "Rain jacket",
+          "amount": 110.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1002-04",
+          "placed_at": "2026-12-12",
+          "sku": "SKU-BLND",
+          "item": "Blender",
+          "amount": 74.99,
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "account_id": "ACC-1003",
+      "name": "Priya Raman",
+      "email": "priya.raman@example.org",
+      "created_at": "2025-01-20",
+      "address": {
+        "address_id": "ADDR-03",
+        "line1": "507 Wren Street Unit 3",
+        "city": "Seattle",
+        "region": "WA",
+        "postal_code": "98103",
+        "country": "US"
+      },
+      "ip_address": "198.51.100.13",
+      "payment_method": {
+        "payment_method_id": "PM-03",
+        "brand": "amex",
+        "last4": "3005",
+        "fingerprint": "fp_026c330eca6510e3"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1003-01",
+          "placed_at": "2026-07-09",
+          "sku": "SKU-SHOE",
+          "item": "Running shoes",
+          "amount": 89.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1003-02",
+          "placed_at": "2026-10-30",
+          "sku": "SKU-WTCH",
+          "item": "Smart watch",
+          "amount": 249.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1003-03",
+          "placed_at": "2026-12-05",
+          "sku": "SKU-MUG",
+          "item": "Ceramic mug set",
+          "amount": 24.0,
+          "status": "delivered"
+        }
+      ]
+    },
+    {
+      "account_id": "ACC-1004",
+      "name": "Lucas Moreau",
+      "email": "lucas.moreau@example.com",
+      "created_at": "2025-06-02",
+      "address": {
+        "address_id": "ADDR-04",
+        "line1": "91 Aspen Ridge Rd",
+        "city": "Denver",
+        "region": "CO",
+        "postal_code": "80205",
+        "country": "US"
+      },
+      "ip_address": "198.51.100.14",
+      "payment_method": {
+        "payment_method_id": "PM-04",
+        "brand": "visa",
+        "last4": "7712",
+        "fingerprint": "fp_a50e86ad83ce1291"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1004-01",
+          "placed_at": "2026-09-22",
+          "sku": "SKU-TABL",
+          "item": "10-inch tablet",
+          "amount": 329.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1004-02",
+          "placed_at": "2026-12-11",
+          "sku": "SKU-HDPH",
+          "item": "Wireless headphones",
+          "amount": 129.0,
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "account_id": "ACC-1005",
+      "name": "Sofia Alvarez",
+      "email": "sofia.alvarez@example.com",
+      "created_at": "2024-08-15",
+      "address": {
+        "address_id": "ADDR-05",
+        "line1": "302 Juniper Ct",
+        "city": "San Diego",
+        "region": "CA",
+        "postal_code": "92104",
+        "country": "US"
+      },
+      "ip_address": "198.51.100.15",
+      "payment_method": {
+        "payment_method_id": "PM-05",
+        "brand": "visa",
+        "last4": "2093",
+        "fingerprint": "fp_b365861da8ff2826"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1005-01",
+          "placed_at": "2026-05-03",
+          "sku": "SKU-JCKT",
+          "item": "Rain jacket",
+          "amount": 110.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1005-02",
+          "placed_at": "2026-10-02",
+          "sku": "SKU-BLND",
+          "item": "Blender",
+          "amount": 74.99,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1005-03",
+          "placed_at": "2026-12-01",
+          "sku": "SKU-LAMP",
+          "item": "Desk lamp",
+          "amount": 39.5,
+          "status": "delivered"
+        }
+      ]
+    },
+    {
+      "account_id": "ACC-1006",
+      "name": "Tomas Alvarez",
+      "email": "tomas.alvarez@example.net",
+      "created_at": "2024-09-01",
+      "address": {
+        "address_id": "ADDR-05",
+        "line1": "302 Juniper Ct",
+        "city": "San Diego",
+        "region": "CA",
+        "postal_code": "92104",
+        "country": "US"
+      },
+      "ip_address": "198.51.100.15",
+      "payment_method": {
+        "payment_method_id": "PM-06",
+        "brand": "mastercard",
+        "last4": "6648",
+        "fingerprint": "fp_e48ed77a781b8217"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1006-01",
+          "placed_at": "2026-08-19",
+          "sku": "SKU-SPKR",
+          "item": "Bluetooth speaker",
+          "amount": 99.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1006-02",
+          "placed_at": "2026-11-28",
+          "sku": "SKU-BKPK",
+          "item": "Backpack",
+          "amount": 59.0,
+          "status": "delivered"
+        }
+      ]
+    },
+    {
+      "account_id": "ACC-1007",
+      "name": "Jordan Blake",
+      "email": "jordan.blake@example.com",
+      "created_at": "2025-12-01",
+      "address": {
+        "address_id": "ADDR-06",
+        "line1": "88 Harbor View Rd Apt 4B",
+        "city": "Tampa",
+        "region": "FL",
+        "postal_code": "33602",
+        "country": "US"
+      },
+      "ip_address": "203.0.113.77",
+      "payment_method": {
+        "payment_method_id": "PM-07",
+        "brand": "visa",
+        "last4": "4417",
+        "fingerprint": "fp_09c772ad4a2446a0"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1007-01",
+          "placed_at": "2026-08-14",
+          "sku": "SKU-MUG",
+          "item": "Ceramic mug set",
+          "amount": 24.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1007-02",
+          "placed_at": "2026-10-28",
+          "sku": "SKU-HDPH",
+          "item": "Wireless headphones",
+          "amount": 129.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1007-03",
+          "placed_at": "2026-11-02",
+          "sku": "SKU-WTCH",
+          "item": "Smart watch",
+          "amount": 249.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1007-04",
+          "placed_at": "2026-11-06",
+          "sku": "SKU-TABL",
+          "item": "10-inch tablet",
+          "amount": 329.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1007-05",
+          "placed_at": "2026-11-12",
+          "sku": "SKU-SPKR",
+          "item": "Bluetooth speaker",
+          "amount": 99.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1007-06",
+          "placed_at": "2026-12-13",
+          "sku": "SKU-WTCH",
+          "item": "Smart watch",
+          "amount": 249.0,
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "account_id": "ACC-1008",
+      "name": "Jamie Black",
+      "email": "jamie.black@example.org",
+      "created_at": "2026-02-14",
+      "address": {
+        "address_id": "ADDR-06",
+        "line1": "88 Harbor View Rd Apt 4B",
+        "city": "Tampa",
+        "region": "FL",
+        "postal_code": "33602",
+        "country": "US"
+      },
+      "ip_address": "203.0.113.78",
+      "payment_method": {
+        "payment_method_id": "PM-07",
+        "brand": "visa",
+        "last4": "4417",
+        "fingerprint": "fp_09c772ad4a2446a0"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1008-01",
+          "placed_at": "2026-08-30",
+          "sku": "SKU-JCKT",
+          "item": "Rain jacket",
+          "amount": 110.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1008-02",
+          "placed_at": "2026-09-03",
+          "sku": "SKU-SHOE",
+          "item": "Running shoes",
+          "amount": 89.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1008-03",
+          "placed_at": "2026-11-15",
+          "sku": "SKU-HDPH",
+          "item": "Wireless headphones",
+          "amount": 129.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1008-04",
+          "placed_at": "2026-12-14",
+          "sku": "SKU-TABL",
+          "item": "10-inch tablet",
+          "amount": 329.0,
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "account_id": "ACC-1009",
+      "name": "J. Blakeley",
+      "email": "jblakeley@example.net",
+      "created_at": "2026-12-08",
+      "address": {
+        "address_id": "ADDR-07",
+        "line1": "1200 Bayshore Blvd Unit 12",
+        "city": "Tampa",
+        "region": "FL",
+        "postal_code": "33606",
+        "country": "US"
+      },
+      "ip_address": "203.0.113.77",
+      "payment_method": {
+        "payment_method_id": "PM-07",
+        "brand": "visa",
+        "last4": "4417",
+        "fingerprint": "fp_09c772ad4a2446a0"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1009-01",
+          "placed_at": "2026-12-09",
+          "sku": "SKU-SPKR",
+          "item": "Bluetooth speaker",
+          "amount": 99.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1009-02",
+          "placed_at": "2026-12-14",
+          "sku": "SKU-WTCH",
+          "item": "Smart watch",
+          "amount": 249.0,
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "account_id": "ACC-1010",
+      "name": "Riley Quinn",
+      "email": "riley.quinn@example.com",
+      "created_at": "2025-04-10",
+      "address": {
+        "address_id": "ADDR-08",
+        "line1": "4415 Saguaro Way",
+        "city": "Phoenix",
+        "region": "AZ",
+        "postal_code": "85016",
+        "country": "US"
+      },
+      "ip_address": "192.0.2.20",
+      "payment_method": {
+        "payment_method_id": "PM-08",
+        "brand": "mastercard",
+        "last4": "9051",
+        "fingerprint": "fp_50cc3f89b655d4fd"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1010-01",
+          "placed_at": "2026-06-11",
+          "sku": "SKU-BKPK",
+          "item": "Backpack",
+          "amount": 59.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1010-02",
+          "placed_at": "2026-10-05",
+          "sku": "SKU-TABL",
+          "item": "10-inch tablet",
+          "amount": 329.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1010-03",
+          "placed_at": "2026-10-12",
+          "sku": "SKU-WTCH",
+          "item": "Smart watch",
+          "amount": 249.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1010-04",
+          "placed_at": "2026-10-20",
+          "sku": "SKU-HDPH",
+          "item": "Wireless headphones",
+          "amount": 129.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1010-05",
+          "placed_at": "2026-12-12",
+          "sku": "SKU-SHOE",
+          "item": "Running shoes",
+          "amount": 89.0,
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "account_id": "ACC-1011",
+      "name": "Ethan Park",
+      "email": "ethan.park@example.org",
+      "created_at": "2023-07-22",
+      "address": {
+        "address_id": "ADDR-09",
+        "line1": "760 Kingsbury Ave Apt 9",
+        "city": "Chicago",
+        "region": "IL",
+        "postal_code": "60642",
+        "country": "US"
+      },
+      "ip_address": "192.0.2.21",
+      "payment_method": {
+        "payment_method_id": "PM-09",
+        "brand": "visa",
+        "last4": "3390",
+        "fingerprint": "fp_4a5215ddcc271068"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1011-01",
+          "placed_at": "2026-08-08",
+          "sku": "SKU-BLND",
+          "item": "Blender",
+          "amount": 74.99,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1011-02",
+          "placed_at": "2026-12-01",
+          "sku": "SKU-SPKR",
+          "item": "Bluetooth speaker",
+          "amount": 99.0,
+          "status": "shipped"
+        },
+        {
+          "order_id": "ORD-1011-03",
+          "placed_at": "2026-12-01",
+          "sku": "SKU-LAMP",
+          "item": "Desk lamp",
+          "amount": 39.5,
+          "status": "shipped"
+        },
+        {
+          "order_id": "ORD-1011-04",
+          "placed_at": "2026-12-02",
+          "sku": "SKU-JCKT",
+          "item": "Rain jacket",
+          "amount": 110.0,
+          "status": "shipped"
+        },
+        {
+          "order_id": "ORD-1011-05",
+          "placed_at": "2026-12-13",
+          "sku": "SKU-MUG",
+          "item": "Ceramic mug set",
+          "amount": 24.0,
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "account_id": "ACC-1012",
+      "name": "Hannah Weiss",
+      "email": "hannah.weiss@example.com",
+      "created_at": "2024-12-03",
+      "address": {
+        "address_id": "ADDR-10",
+        "line1": "33 Beacon Terrace",
+        "city": "Boston",
+        "region": "MA",
+        "postal_code": "02116",
+        "country": "US"
+      },
+      "ip_address": "192.0.2.22",
+      "payment_method": {
+        "payment_method_id": "PM-10",
+        "brand": "amex",
+        "last4": "1450",
+        "fingerprint": "fp_b9fb3eb25158f7b7"
+      },
+      "orders": [
+        {
+          "order_id": "ORD-1012-01",
+          "placed_at": "2026-07-27",
+          "sku": "SKU-HDPH",
+          "item": "Wireless headphones",
+          "amount": 129.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1012-02",
+          "placed_at": "2026-11-19",
+          "sku": "SKU-BKPK",
+          "item": "Backpack",
+          "amount": 59.0,
+          "status": "delivered"
+        },
+        {
+          "order_id": "ORD-1012-03",
+          "placed_at": "2026-12-09",
+          "sku": "SKU-MUG",
+          "item": "Ceramic mug set",
+          "amount": 24.0,
+          "status": "shipped"
+        }
+      ]
+    }
+  ]
+}

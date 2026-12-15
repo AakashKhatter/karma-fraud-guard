@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+
+# karma.py action store (held orders + flags), recreated at runtime
+state/
