@@ -11,7 +11,31 @@ A fraud-detection agent that gives every customer account a **karma score from 0
 3. `karma.py` scores that evidence and explains every deduction.
 4. Below 60, the account is flagged and its pending orders are held. If its score recovers, they are released.
 
-Nothing is precomputed. Without Cognee there is no evidence, so every account scores 100 and nothing is held.
+Nothing is precomputed. If Cognee holds no data, or doesn't know the account, recall raises an error and the dashboard shows that instead of a score.
+
+```
+data/*.json --load--> cognee_client.py --> Cognee (state/cognee_v2)
+                                              |  recall, on every page view
+               ui/app.py <-- karma.py <-- evidence
+                   |
+                   +--> hold orders (state/actions_v2.db)
+```
+
+### Memory
+
+| Node | Identified by | Linked from Account by |
+|---|---|---|
+| Account | `account_id` | |
+| Address | exact address text | `USES_ADDRESS` |
+| IPAddress | IP address | `USES_IP` |
+| PaymentMethod | exact `payment_fingerprint` | `USES_PAYMENT` |
+| RefundEvent | `refund_id` | `REQUESTED` |
+
+`SHARES_ADDRESS`, `SHARES_IP` and `SHARES_PAYMENT` are worked out at read time from accounts that point at the same node. A shared identifier suggests a connection. It is not proof of fraud.
+
+- **Exact memory:** accounts and refunds are already structured, so they are written with `cognee.add()` and a custom Cognee pipeline, with no model involved. They are read with `cognee.recall()` using a Cypher query. Loading the same data twice changes nothing.
+- **Semantic memory (optional):** support messages can be stored with `cognee.remember()` in a separate dataset and searched by meaning. This never affects a score.
+- **Forgetting:** `forget_refunds()` needs a reason and keeps the removed record in an audit log.
 
 ## Karma score
 
@@ -45,19 +69,65 @@ The numbers are constants at the top of `karma.py`.
 | `data/accounts_orders.json` | Source 1: 12 accounts and their orders |
 | `data/refunds_tickets.json` | Source 2: refund requests |
 | `data/demo_events.json` | Events fed in during the demo: a new claim, and claims later confirmed genuine |
-| `karma.py` | Scoring, plus the hold and release action (stored in `state/actions.db`) |
-| `tests/` | Unit tests |
-| `cognee_client.py` | The Cognee memory layer: remember, recall, improve and forget (in review) |
+| `karma.py` | Scoring, plus the hold and release action (stored in SQLite under `state/`) |
+| `cognee_client.py` | The Cognee memory layer: remember, recall, improve and forget |
+| `ui/app.py` | Streamlit dashboard |
+| `tests/` | Tests. The Cognee and dashboard tests use a real Cognee store in a temporary folder. |
 
 ## Quick start
 
-Requires Python 3.10 or later (tested with 3.13). The generator and `karma.py` use only the standard library.
+The full app was tested with Python 3.14 on macOS. No API key is needed.
 
 ```bash
-python data/generate_synthetic.py          # rebuild the data files
-python -m unittest discover -s tests       # run the tests
-python karma.py evidence.json              # score evidence saved from a recall
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python cognee_client.py load               # load both sources into Cognee, once
+streamlit run ui/app.py
 ```
+
+Only one process can open the memory at a time, so stop the dashboard before running `cognee_client.py`. After Ctrl+C it can take several seconds to exit.
+
+Other commands:
+
+```bash
+python cognee_client.py recall A008        # the evidence behind a score
+python cognee_client.py snapshot           # the whole graph as JSON
+python data/generate_synthetic.py          # rebuild the data files
+python -m unittest discover -s tests       # run the tests (about 2 minutes)
+```
+
+Set `KARMA_COGNEE_DIR` to keep the memory in another folder, and `KARMA_ACTIONS_DB` to move the dashboard's record of held orders. A store created with the earlier refund format (`status` instead of `outcome`) is refused, because it would be scored wrongly.
+
+**Semantic search:** `python cognee_client.py load --tickets`, then `python cognee_client.py search "wrong size"`. Put `LLM_API_KEY` in `.env` first. Without a key, Cognee installs PyTorch and downloads about 1.4 GB of local models. This has been tested with the local models, not yet with an OpenAI key.
+
+## Demo
+
+1. Select **A008: Jamie Black**. Its own refunds would leave it at 82, but it shares an address and a card with A007, so it scores **47, HOLD**. Click **Hold pending orders** to hold O027.
+2. Select **A012: Hannah Weiss**: one ordinary return, **98, OK**, no action.
+3. Select **A009: J. Blakeley**: no refunds, but it shares a card and an IP address with A007, so it scores **65, WATCH**.
+4. Click **Simulate never-arrived claim on O028**. The claim is synthetic, is stored in Cognee as `PENDING`, and the account is recalled and scored again:
+
+   | A009 | Score | Decision |
+   |---|---|---|
+   | Before | 65 | WATCH |
+   | After | 57 | HOLD |
+
+5. Stop the dashboard, start it again and select A009. It still scores 57, because the new claim is in Cognee's stored memory.
+
+To reset A009, stop the dashboard and run:
+
+```bash
+python -c "import cognee_client as c; print(c.forget_refunds(['R901'], reason='demo reset'))"
+```
+
+This brings A009 back to 65. An order you already held stays listed: `karma.enforce()` can release it, but the dashboard has no button for that yet.
+
+Scores for all accounts right after loading:
+
+| A001 | A002 | A003 | A004 | A005 | A006 | A007 | A008 | A009 | A010 | A011 | A012 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 98 | 96 | 98 | 98 | 98 | 98 | 48 | 47 | 65 | 56 | 59 | 98 |
 
 ## Data
 
