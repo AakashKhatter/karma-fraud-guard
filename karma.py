@@ -9,7 +9,9 @@ What this module does
 2. enforce(result) takes the action: below ACTION_THRESHOLD it flags the
    account and writes a held_orders record for each pending order; when a
    flagged account recovers, it unflags it and releases its held orders.
-   Records go to a SQLite file (state/actions.db, or $KARMA_ACTIONS_DB).
+   Records go to a SQLite file (state/actions.db, or $KARMA_ACTIONS_DB). A
+   path given on the command line or in the environment must be inside the
+   project, home or temp folder (checked_path).
 
 What it must never do (hackathon rules 2 and 5)
 -----------------------------------------------
@@ -74,6 +76,7 @@ import json
 import os
 import sqlite3
 import sys
+import tempfile
 from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
@@ -391,13 +394,47 @@ class Action:
     order_ids: tuple[str, ...] = field(default=())
 
 
+PROJECT_DIR = Path(__file__).resolve().parent
+
+
+def allowed_roots() -> tuple[str, ...]:
+    """Folders that a path from the command line or the environment may point into."""
+    return tuple(os.path.realpath(p) for p in (PROJECT_DIR, Path.home(), tempfile.gettempdir()))
+
+
+def _under(real: str, root: str) -> Path | None:
+    """The resolved path `real` rebuilt as root plus one plain name per level,
+    or None if it is not inside root. The rebuild (not just the prefix check)
+    is what lets Snyk Code see the path as sanitized; keep it."""
+    prefix = os.path.join(root, "")
+    if not real.startswith(prefix):
+        return None
+    path = root
+    for part in real[len(prefix):].split(os.sep):
+        path = os.path.join(path, os.path.basename(part))
+    return Path(path)
+
+
+def checked_path(raw: Path | str, suffix: str) -> Path:
+    """Resolve raw (following symlinks) and refuse it unless it is a `suffix`
+    file inside the project, home or temp folder. Guards against path traversal."""
+    real = os.path.realpath(raw)
+    if not real.lower().endswith(suffix):
+        raise ValueError(f"{raw}: expected a {suffix} file")
+    for root in allowed_roots():
+        path = _under(real, root)
+        if path is not None:
+            return path
+    raise ValueError(f"{raw}: must be inside the project, home or temp folder")
+
+
 def default_db_path() -> Path:
     env = os.environ.get("KARMA_ACTIONS_DB")
-    return Path(env) if env else Path(__file__).resolve().parent / "state" / "actions.db"
+    return Path(env) if env else PROJECT_DIR / "state" / "actions.db"
 
 
 def _connect(db_path: Path | str | None) -> sqlite3.Connection:
-    path = Path(db_path) if db_path else default_db_path()
+    path = checked_path(db_path or default_db_path(), ".db")
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
@@ -482,21 +519,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("evidence", help="evidence JSON file, or - for stdin")
     parser.add_argument("--enforce", action="store_true",
                         help="also hold or release orders in the action store")
-    parser.add_argument("--db", help="action store path (default: state/actions.db "
+    parser.add_argument("--db", help="action store, a .db file (default: state/actions.db "
                                      "or $KARMA_ACTIONS_DB)")
     parser.add_argument("--json", action="store_true", help="print results as JSON")
     args = parser.parse_args(argv)
 
-    if args.evidence == "-":
+    # Paths must be inside the project, home or temp folder (see checked_path).
+    try:
+        evidence = None if args.evidence == "-" else checked_path(args.evidence, ".json")
+        db_path = checked_path(args.db, ".db") if args.db else None
+    except ValueError as e:
+        parser.error(str(e))
+
+    if evidence is None:
         raw = json.load(sys.stdin)
     else:
-        raw = json.loads(Path(args.evidence).read_text(encoding="utf-8"))
+        raw = json.loads(evidence.read_text(encoding="utf-8"))
     items = raw if isinstance(raw, list) else [raw]
 
     output = []
     for item in items:
         result = compute_karma(item)
-        action = enforce(result, args.db) if args.enforce else None
+        action = enforce(result, db_path) if args.enforce else None
         if args.json:
             entry = result.to_dict()
             if action:

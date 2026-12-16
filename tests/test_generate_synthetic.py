@@ -1,8 +1,11 @@
+import io
 import ipaddress
 import json
+import os
 import tempfile
 import unittest
 from collections import defaultdict
+from contextlib import redirect_stderr
 from datetime import date
 from pathlib import Path
 
@@ -118,6 +121,29 @@ class GeneratorTest(unittest.TestCase):
             self.assertEqual(accounts["dataset_name"], gen.DATASET_ACCOUNTS)
             self.assertEqual(refunds["dataset_name"], gen.DATASET_REFUNDS)
             self.assertNotEqual(gen.DATASET_ACCOUNTS, gen.DATASET_REFUNDS)
+
+
+class OutDirTest(unittest.TestCase):
+    """--out must stay inside the project (Snyk Code: path traversal)."""
+
+    def test_folders_inside_the_project_are_accepted(self):
+        self.assertEqual(gen.checked_out_dir(gen.PROJECT_DIR), Path(gen.PROJECT_DIR))
+        data = Path(gen.PROJECT_DIR, "data")
+        self.assertEqual(gen.checked_out_dir(data), data)
+        self.assertEqual(gen.checked_out_dir(Path(data, "new", "..", "sub")), Path(data, "sub"))
+
+    def test_folders_outside_the_project_are_refused(self):
+        for raw in (os.path.join(gen.PROJECT_DIR, "..", "outside"),
+                    gen.PROJECT_DIR + "-sibling"):
+            with self.assertRaisesRegex(ValueError, "inside the project"):
+                gen.checked_out_dir(raw)
+
+    def test_cli_refuses_out_outside_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SystemExit) as cm, redirect_stderr(io.StringIO()):
+                gen.main(["--out", tmp])
+            self.assertEqual(cm.exception.code, 2)
+            self.assertEqual(list(Path(tmp).iterdir()), [])
 
 
 if __name__ == "__main__":

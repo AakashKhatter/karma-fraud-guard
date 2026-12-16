@@ -1,6 +1,11 @@
+import io
+import json
+import os
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from helpers import evidence_from_synthetic, load_generator
 
@@ -149,6 +154,60 @@ class EnforceTest(unittest.TestCase):
     def test_healthy_account_is_left_alone(self):
         self.assertEqual(karma.enforce(self.result(85), self.db).kind, "none")
         self.assertEqual(karma.list_held_orders(self.db), [])
+
+
+class PathCheckTest(unittest.TestCase):
+    """Paths from the command line or the environment (Snyk Code: path traversal)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        # The root of the home folder's drive: not inside the project, home or temp.
+        self.outside = Path(Path.home().anchor) / "karma-outside-test"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_accepts_db_in_temp_and_project(self):
+        self.assertEqual(karma.checked_path(self.dir / "sub" / "a.db", ".db"),
+                         (self.dir / "sub" / "a.db").resolve())
+        in_project = karma.PROJECT_DIR / "state" / "x.db"
+        self.assertEqual(karma.checked_path(in_project, ".db"), in_project)
+
+    def test_refuses_wrong_suffix(self):
+        with self.assertRaisesRegex(ValueError, "expected a .db file"):
+            karma.checked_path(self.dir / "notes.txt", ".db")
+
+    def test_refuses_path_outside_allowed_folders(self):
+        with self.assertRaisesRegex(ValueError, "must be inside"):
+            karma.checked_path(self.outside / "actions.db", ".db")
+
+    def test_dot_dot_cannot_climb_out(self):
+        climb = self.dir.joinpath(*[".."] * 40, "karma-outside-test", "a.db")
+        with self.assertRaisesRegex(ValueError, "must be inside"):
+            karma.checked_path(climb, ".db")
+
+    def test_enforce_refuses_env_path_outside(self):
+        result = karma.KarmaResult("A999", 40, 40, "hold", (), ("O999",))
+        with mock.patch.dict(os.environ, {"KARMA_ACTIONS_DB": str(self.outside / "a.db")}):
+            with self.assertRaisesRegex(ValueError, "must be inside"):
+                karma.enforce(result)
+        self.assertFalse(self.outside.exists())
+
+    def test_cli_refuses_evidence_outside(self):
+        with self.assertRaises(SystemExit) as cm, redirect_stderr(io.StringIO()):
+            karma.main([str(self.outside / "evidence.json")])
+        self.assertEqual(cm.exception.code, 2)
+
+    def test_cli_scores_and_enforces_with_paths_in_temp(self):
+        evidence = self.dir / "evidence.json"
+        evidence.write_text(json.dumps({"account_id": "X", "refunds": []}), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = karma.main([str(evidence), "--json", "--enforce", "--db", str(self.dir / "a.db")])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out.getvalue())[0]["score"], 100)
+        self.assertTrue((self.dir / "a.db").exists())
 
 
 if __name__ == "__main__":
