@@ -1,0 +1,39 @@
+demo pls
+
+---
+
+<task-notification>
+<task-id>b0q6c90wq</task-id>
+<tool-use-id>toolu_01CMHQSoXthTm3ax7XE6bdax</tool-use-id>
+<output-file>C:\Users\aakas\AppData\Local\Temp\claude\f762c2b8e762748c\12a765de-6065-4c22-af5b-bfe0107f94cb\tasks\b0q6c90wq.output</output-file>
+<status>completed</status>
+<summary>Background command "Create a virtualenv outside OneDrive and install Cognee and Streamlit" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+run the cognee test suite
+
+---
+
+make the repo public
+
+---
+
+you checked it right, that we followed everyhting from hre?
+
+---
+
+Check the repo if it mirrored on entire
+
+---
+
+generate the checkpoint summary
+
+---
+
+yes push it
+
+---
+
+Make sure the read me is clear and concise and check marks everything according to the requeirments. Also, make sure it has both our names. Also, add my partner to the repo. Make sure it shows that we both did this
