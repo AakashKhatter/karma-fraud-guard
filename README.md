@@ -50,9 +50,9 @@ Agentic AI Hackathon 2.0 · **Track 7: Open Innovation** · Decision checkpoint 
 | ⬜ | Cognee MCP server | Not done |
 | ⬜ | Multi-agent shared memory | Not done |
 | ⬜ | Entire Trails | Not done |
-| ⚠️ | Snyk security scan | Dependency scan run: 17 known issues, all in packages that Cognee 1.6.13 pulls in. None can be fixed from this repo yet: 16 have no fixed release, and Cognee requires a gunicorn version below the fix. The dashboard runs on Streamlit, not gunicorn, and makes no LLM calls. Code scan (Snyk Code): 6 low, no medium or high. All six flag file paths that the person running a command chooses: the generator's `--out` folder, the `KARMA_ACTIONS_DB` action store and the evidence file given to `karma.py`. The dashboard reads only fixed files, and Snyk found nothing in it or in `cognee_client.py`. |
+| ⚠️ | Snyk security scan | Dependency scan run: 17 known issues, all in packages that Cognee 1.6.13 pulls in. None can be fixed from this repo yet: 16 have no fixed release, and Cognee requires a gunicorn version below the fix. The dashboard runs on Streamlit, not gunicorn, and makes no LLM calls. Code scan (Snyk Code): 0 issues. The first scan flagged 6 low path-traversal issues, and all six are fixed: the generator's `--out` must be a folder inside the project, and the action store and the evidence file given to `karma.py` must be a `.db` or `.json` file inside the project, your home folder or the temp folder. |
 
-Tests: 45 pass, with one opt-in semantic test skipped (`python -m unittest discover -s tests`).
+Tests: 55 pass, with one opt-in semantic test skipped (`python -m unittest discover -s tests`).
 
 ## How it works
 
@@ -147,7 +147,7 @@ python data/generate_synthetic.py          # rebuild the data files
 python -m unittest discover -s tests       # run the tests (about 2 minutes)
 ```
 
-Set `KARMA_COGNEE_DIR` to keep the memory in another folder, and `KARMA_ACTIONS_DB` to move the dashboard's record of held orders. A store created with the earlier refund format (`status` instead of `outcome`) is refused, because it would be scored wrongly.
+Set `KARMA_COGNEE_DIR` to keep the memory in another folder, and `KARMA_ACTIONS_DB` to move the dashboard's record of held orders (a `.db` file inside the project, your home folder or the temp folder). A store created with the earlier refund format (`status` instead of `outcome`) is refused, because it would be scored wrongly.
 
 **Semantic search:** `python cognee_client.py load --tickets`, then `python cognee_client.py search "wrong size"`. Put `LLM_API_KEY` in `.env` first. Without a key, Cognee installs PyTorch and downloads about 1.4 GB of local models. This has been tested with the local models, not yet with an OpenAI key.
 

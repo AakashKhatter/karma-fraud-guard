@@ -62,6 +62,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 # PROPOSED dataset names: agree these with the team before anyone loads data.
@@ -384,12 +385,36 @@ def write(out_dir: Path | str = Path(__file__).resolve().parent) -> list[Path]:
     return paths
 
 
+PROJECT_DIR = os.path.realpath(Path(__file__).parents[1])
+
+
+def checked_out_dir(raw: Path | str) -> Path:
+    """Resolve raw (following symlinks) and refuse it unless it is the project
+    folder or inside it. Guards --out against path traversal."""
+    real = os.path.realpath(raw)
+    if real == PROJECT_DIR:
+        return Path(PROJECT_DIR)
+    prefix = os.path.join(PROJECT_DIR, "")
+    if not real.startswith(prefix):
+        raise ValueError(f"{raw}: --out must be a folder inside the project")
+    # Rebuild it from the project folder, one plain name per level: this is
+    # what lets Snyk Code see the path as sanitized, so keep it.
+    path = PROJECT_DIR
+    for part in real[len(prefix):].split(os.sep):
+        path = os.path.join(path, os.path.basename(part))
+    return Path(path)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", default=str(Path(__file__).resolve().parent),
-                        help="output folder (default: this data/ folder)")
+                        help="output folder inside the project (default: this data/ folder)")
     args = parser.parse_args(argv)
-    for path in write(args.out):
+    try:
+        out_dir = checked_out_dir(args.out)
+    except ValueError as e:
+        parser.error(str(e))
+    for path in write(out_dir):
         print(f"wrote {path}")
     accounts = build_accounts_orders()["accounts"]
     refunds = build_refunds_tickets()["refunds"]
