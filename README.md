@@ -20,7 +20,7 @@ Agentic AI Hackathon 2.0, **Track 7: Open Innovation**.
 
 Bonus criteria:
 
-- **Agent actions:** below 60, the agent flags the account and holds its pending orders, and it releases them if the score recovers.
+- **Agent actions:** below 60, the agent decides HOLD, and one click in the dashboard flags the account and holds its pending orders. `karma.enforce()` also releases them if the score recovers, though the dashboard doesn't trigger that yet.
 - **Visible memory:** the dashboard shows each deduction and the knowledge graph behind the score.
 - **Ontology grounding:** the graph uses Account, Address, IPAddress, PaymentMethod and RefundEvent nodes, linked by `USES_ADDRESS`, `USES_IP`, `USES_PAYMENT` and `REQUESTED`.
 - **Memory that learns:** `improve()` stores new refund evidence and runs `cognee.improve()`. `forget_refunds()` removes claims later confirmed genuine and keeps an audit record.
