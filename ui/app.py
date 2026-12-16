@@ -2,12 +2,14 @@
 
 Owner: Person D.
 
-    python cognee_client.py load      # once, before starting the UI
+    python cognee_client.py load      # optional: the UI also loads an empty memory
     streamlit run ui/app.py
 
-Everything shown is recalled from Cognee on each run; the source JSON files are
-never read here. Only one process can open the store, so stop the UI before
-using cognee_client.py from a terminal.
+Everything shown is recalled from Cognee on each run. The source JSON files are
+read only when Cognee's memory is empty, to load them into it (the same step as
+`cognee_client.py load`, for hosts such as Streamlit Community Cloud where
+nothing runs before the app); they are never scored directly. Only one process
+can open the store, so stop the UI before using cognee_client.py from a terminal.
 """
 
 import json
@@ -58,12 +60,34 @@ def graph_dot(snapshot: dict, account_id: str) -> str:
     return "\n".join([*lines, "}"])
 
 
+SOURCES = ((cognee_client.remember_accounts, "accounts_orders.json"),
+           (cognee_client.remember_refunds, "refunds_tickets.json"))
+
+
+def snapshot_loading_if_empty() -> tuple[dict, bool]:
+    """The graph snapshot, after loading the two sources if memory is empty.
+
+    Returns (snapshot, loaded). Loading is idempotent and skips refunds removed
+    with forget_refunds(), so a store that already has data is never changed here.
+    """
+    try:
+        return cognee_client.graph_snapshot(), False
+    except cognee_client.MemoryNotLoadedError:
+        with st.spinner("Cognee memory is empty: loading the two sources from data/..."):
+            for remember, name in SOURCES:
+                remember(json.loads((ROOT / "data" / name).read_text(encoding="utf-8")))
+        return cognee_client.graph_snapshot(), True
+
+
 st.set_page_config(page_title="Karma Fraud-Guard", layout="wide")
 st.title("Karma Fraud-Guard")
 
 try:
     with st.spinner("Recalling from Cognee..."):
-        snapshot = cognee_client.graph_snapshot()
+        snapshot, loaded = snapshot_loading_if_empty()
+        if loaded:
+            st.info("Cognee's memory was empty, so the two sources in data/ were loaded "
+                    "into it. Everything below is recalled from Cognee.")
         names = {n["properties"]["account_id"]: n["label"]
                  for n in snapshot["nodes"] if n["type"] == "Account"}
         account_id = st.selectbox("Customer account", sorted(names),

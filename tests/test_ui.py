@@ -38,6 +38,17 @@ out["after"] = [app.metric[0].value, app.metric[1].value, app.info[0].value]
 out["graph_updated"] = any("R901" in e.proto.spec for e in app.main if e.type == "graphviz_chart")
 print(json.dumps(out))
 """
+# Starts the dashboard on whatever store KARMA_COGNEE_DIR points at, loading nothing first.
+AUTOLOAD = """
+import json, sys
+from streamlit.testing.v1 import AppTest
+app = AppTest.from_file(f"{sys.argv[1]}/ui/app.py", default_timeout=300).run()
+assert not app.exception and not app.error, (app.exception, app.error)
+info = [i.value for i in app.info]
+app.selectbox[0].set_value("A008").run()
+assert not app.exception and not app.error, (app.exception, app.error)
+print(json.dumps({"info": info, "A008": [m.value for m in app.metric][:2]}))
+"""
 RESTART = """
 import json, sys
 sys.path.insert(0, sys.argv[1])
@@ -68,6 +79,22 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(out["after"][:2], ["57 / 100", "HOLD"])
         self.assertTrue(out["graph_updated"])
         self.assertEqual(json.loads(again.stdout.strip().splitlines()[-1]), [["R901"], ["PENDING"], 57])
+
+    def test_empty_memory_is_loaded_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, "KARMA_COGNEE_DIR": f"{tmp}/cognee",
+                   "COGNEE_LOGS_DIR": f"{tmp}/logs", "KARMA_ACTIONS_DB": f"{tmp}/actions.db"}
+            runs = [subprocess.run([sys.executable, "-c", AUTOLOAD, str(ROOT)], env=env,
+                                   capture_output=True, text=True, timeout=400)
+                    for _ in range(2)]  # the second run is a restart on the same store
+        for run in runs:
+            self.assertEqual(run.returncode, 0, run.stderr[-3000:])
+        first, second = (json.loads(r.stdout.strip().splitlines()[-1]) for r in runs)
+        self.assertEqual(len(first["info"]), 1)
+        self.assertIn("memory was empty", first["info"][0])
+        self.assertEqual(first["A008"], ["47 / 100", "HOLD"])
+        self.assertEqual(second["info"], [])  # already in memory: nothing is loaded again
+        self.assertEqual(second["A008"], ["47 / 100", "HOLD"])
 
 
 if __name__ == "__main__":
