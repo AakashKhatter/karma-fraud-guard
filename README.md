@@ -4,26 +4,53 @@ A fraud-detection agent that gives every customer account a **karma score from 0
 
 [Cognee](https://github.com/topoteretes/cognee) is the memory layer. [Entire](https://entire.com) records the coding-agent sessions behind each commit.
 
+## Team
+
+| Name | GitHub | Built |
+|---|---|---|
+| Aakash Khatter | [AakashKhatter](https://github.com/AakashKhatter) | Synthetic data (`data/`), karma scoring and the hold action (`karma.py`), README |
+| Akash Reddy Mallepally | [mallepallyak](https://github.com/mallepallyak) | Cognee memory layer (`cognee_client.py`), dashboard and demo (`ui/app.py`) |
+
 ## Hackathon submission
 
-Agentic AI Hackathon 2.0, **Track 7: Open Innovation**.
+Agentic AI Hackathon 2.0 · **Track 7: Open Innovation** · Decision checkpoint **`01M9XY2HXRC50RQHAE4DWWC7C6`**
 
-| | |
+**Problem:** a refund reviewer sees one claim at a time, so repeat abusers and rings of linked accounts get paid. **User:** the person who approves refunds and decides whether pending orders ship.
+
+### Mandatory requirements
+
+| | Requirement | How we meet it |
+|---|---|---|
+| ✅ | 1. Two small sources in Cognee | `data/accounts_orders.json` goes into `karma_fraud_guard_accounts`, and `data/refunds_tickets.json` into `karma_fraud_guard_refunds`. Synthetic sample data only. |
+| ✅ | 2. Runtime recall | Every account view calls `cognee.recall()` for the account's refunds, pending orders and linked accounts, and `karma.py` scores that evidence. Nothing is precomputed. |
+| ✅ | 3. Memory across a fresh start | Add a claim to A009 (65 WATCH becomes 57 HOLD), restart the dashboard, and A009 still scores 57 HOLD, recalled from Cognee's store on disk. |
+| ✅ | 4. Built with Entire, one decision checkpoint | The repo is mirrored on Entire and checkpoints are pushed under `refs/entire/checkpoints/`. Decision: store accounts and refunds with a custom Cognee pipeline and no AI model, so a model can never change a score. Run `entire checkpoint explain 01M9XY2HXRC50RQHAE4DWWC7C6`. |
+| ✅ | 5. Load-bearing integration | With no memory, recall raises an error and the dashboard shows it instead of a score. |
+
+### Submission
+
+| | Item |
 |---|---|
-| **Problem** | Someone reviewing one refund claim can't see the account's earlier claims, or the other accounts that share its address, IP address or card. Each claim looks harmless on its own, so repeat abusers and multi-account rings get paid. |
-| **User** | The person who reviews refund requests and decides whether pending orders ship. |
-| **Data sources** | `data/accounts_orders.json` (accounts and their orders) goes into the Cognee dataset `karma_fraud_guard_accounts`. `data/refunds_tickets.json` (refund requests) goes into `karma_fraud_guard_refunds`. All sample data is synthetic. |
-| **Memory at runtime** | Each time an account is opened, the agent calls `cognee.recall()` for its refunds, its pending orders and every account that shares an identifier with it, then scores that evidence. Nothing is precomputed: with no memory there is no score. |
-| **Fresh start** | Memory is stored on disk. After the claim added in the demo, restart the dashboard and A009 still scores 57, HOLD (step 5 of the demo below). |
-| **Entire** | Entire is enabled on this repo. Commits made with the coding agent link to checkpoints pushed under `refs/entire/checkpoints/`. |
-| **Decision checkpoint** | `01M9XY2HXRC50RQHAE4DWWC7C6`: accounts and refunds are stored in Cognee with a custom pipeline and no AI model, so a model's output can never change a score. To read it: `entire checkpoint explain 01M9XY2HXRC50RQHAE4DWWC7C6`. |
+| ✅ | Working prototype: local demo (see Quick start and Demo) |
+| ✅ | Public GitHub repo, mirrored on Entire, with checkpoints pushed |
+| ✅ | Project summary: this section |
+| ✅ | Checkpoint highlight: `01M9XY2HXRC50RQHAE4DWWC7C6` |
 
-Bonus criteria:
+### Bonus criteria
 
-- **Agent actions:** below 60, the agent flags the account and holds its pending orders, and it releases them if the score recovers.
-- **Visible memory:** the dashboard shows each deduction and the knowledge graph behind the score.
-- **Ontology grounding:** the graph uses Account, Address, IPAddress, PaymentMethod and RefundEvent nodes, linked by `USES_ADDRESS`, `USES_IP`, `USES_PAYMENT` and `REQUESTED`.
-- **Memory that learns:** `improve()` stores new refund evidence and runs `cognee.improve()`. `forget_refunds()` removes claims later confirmed genuine and keeps an audit record.
+| | Criterion | How |
+|---|---|---|
+| ✅ | Agent actions | Below 60, the agent flags the account and holds its pending orders, and releases them if the score recovers. |
+| ✅ | Visible memory | The dashboard shows every deduction and the knowledge graph behind the score. |
+| ✅ | Ontology grounding | Account, Address, IPAddress, PaymentMethod and RefundEvent nodes, linked by `USES_ADDRESS`, `USES_IP`, `USES_PAYMENT` and `REQUESTED`. |
+| ✅ | Memory that learns | `improve()` stores new evidence and runs `cognee.improve()`. `forget_refunds()` removes claims confirmed genuine and keeps an audit record. |
+| ⬜ | App explains its own development | Not done |
+| ⬜ | Cognee MCP server | Not done |
+| ⬜ | Multi-agent shared memory | Not done |
+| ⬜ | Entire Trails | Not done |
+| ⬜ | Snyk security scan | Not done |
+
+Tests: 45 pass, with one opt-in semantic test skipped (`python -m unittest discover -s tests`).
 
 ## How it works
 
