@@ -1,0 +1,59 @@
+Approve publishing the integrated implementation, but preserve the original submitted remote branch at 8601c8b.
+
+1. Verify the working tree is clean.
+2. Create a new branch named feature/final-integration at commit 4a77701.
+3. Verify Entire tracking on the new branch.
+4. Review outgoing commits and Entire transcripts for secrets.
+5. Push the new branch using git push -u origin feature/final-integration.
+6. Verify the remote commit and Entire checkpoints.
+7. Confirm that origin/feature/cognee-ui still points to 8601c8b.
+
+Do not force push, modify the submitted branch or merge into main.
+
+Report the new GitHub branch URL, commit hash and checkpoint IDs.
+
+We will coordinate with Aakash before merging into main, subject to the hackathon's post-deadline rules.
+
+---
+
+Perform a quick final integration of our teammate's latest changes.
+
+Current baseline:
+- Branch: feature/final-integration
+- Last verified integrated commit: 4a77701
+- All four layers working, including real-time refund simulation.
+- All 45 tests previously passed.
+
+Proceed autonomously:
+
+1. Check git status and verify Entire is enabled.
+2. Fetch origin and inspect all new teammate commits since our last integration. Check whether our previous PR has already been merged.
+3. Summarize the incoming changes and identify compatibility risks.
+4. Preserve our current working version with a local backup branch.
+5. Merge the latest origin/main into feature/final-integration, incorporating any other teammate branch only if it is explicitly intended for integration.
+6. Resolve both Git conflicts and semantic incompatibilities across data, Cognee memory, scoring, enforcement, UI and tests.
+7. Preserve all existing functionality, especially the real-time refund simulation, persistent memory and cross-account identity detection.
+8. If the schema changed, use a separate versioned memory store. Never silently mix incompatible records or delete existing demo memory.
+9. Run the full regression suite and targeted browser smoke tests. Verify actual scores against the latest scoring engine rather than assuming old scores remain correct.
+10. Update README only where necessary.
+11. Review outgoing code and Entire transcripts for credentials and sensitive personal information.
+12. Commit, verify the Entire checkpoint, and push feature/final-integration if validation passes and no sensitive information is exposed.
+13. Verify the remote commit and checkpoint uploads.
+
+Do not force push, modify the original submitted branch feature/cognee-ui, or merge directly into main.
+
+Avoid unnecessary refactoring, new dependencies or cosmetic changes. Target completion within five minutes where practical, but do not skip essential validation.
+
+If there are no new teammate changes, report that and stop.
+
+At completion, report:
+- Incoming teammate commits and changes.
+- Conflicts resolved.
+- Files modified.
+- Test results.
+- Updated demo scores and steps.
+- Final commit and Entire checkpoint.
+- Push status.
+- Remaining blockers, if any.
+
+Preserve the last working version if integration fails.
