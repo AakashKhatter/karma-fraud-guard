@@ -1,0 +1,9 @@
+Why cant we fix it?
+
+---
+
+I enabled snyk code, run the code scan
+
+---
+
+yes enable it and run the scan
