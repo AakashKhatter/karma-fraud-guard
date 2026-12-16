@@ -4,6 +4,8 @@ A fraud-detection agent that gives every customer account a **karma score from 0
 
 [Cognee](https://github.com/topoteretes/cognee) is the memory layer. [Entire](https://entire.com) records the coding-agent sessions behind each commit.
 
+**Live demo:** [aakashkhatter-karma-fraud-guard-uiapp-wsasol.streamlit.app](https://aakashkhatter-karma-fraud-guard-uiapp-wsasol.streamlit.app)
+
 ## Team
 
 | Name | GitHub | Built |
@@ -31,7 +33,7 @@ Agentic AI Hackathon 2.0 · **Track 7: Open Innovation** · Decision checkpoint 
 
 | | Item |
 |---|---|
-| ✅ | Working prototype: local demo (see Quick start and Demo) |
+| ✅ | Working prototype: [live on Streamlit](https://aakashkhatter-karma-fraud-guard-uiapp-wsasol.streamlit.app), or run it locally (see Quick start and Demo) |
 | ✅ | Public GitHub repo, mirrored on Entire, with checkpoints pushed |
 | ✅ | Project summary: this section |
 | ✅ | Checkpoint highlight: `01M9XY2HXRC50RQHAE4DWWC7C6` |
