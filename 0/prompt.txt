@@ -1,0 +1,23 @@
+run the snyk scan now
+
+---
+
+do again
+
+---
+
+<task-notification>
+<task-id>bnyafxmvm</task-id>
+<tool-use-id>toolu_01GiBUoApxK1VTgWsU8JhvgZ</tool-use-id>
+<output-file>C:\Users\aakas\AppData\Local\Temp\claude\f762c2b8e762748c\12a765de-6065-4c22-af5b-bfe0107f94cb\tasks\bnyafxmvm.output</output-file>
+<status>completed</status>
+<summary>Background command "Start Snyk sign-in again, writing its output to a scratch file" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+done
+
+---
+
+Update readme aswell and add the stremlit link to it aswell
