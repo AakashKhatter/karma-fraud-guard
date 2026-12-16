@@ -25,7 +25,7 @@ Agentic AI Hackathon 2.0 · **Track 7: Open Innovation** · Decision checkpoint 
 | ✅ | 2. Runtime recall | Every account view calls `cognee.recall()` for the account's refunds, pending orders and linked accounts, and `karma.py` scores that evidence. Nothing is precomputed. |
 | ✅ | 3. Memory across a fresh start | Add a claim to A009 (65 WATCH becomes 57 HOLD), restart the dashboard, and A009 still scores 57 HOLD, recalled from Cognee's store on disk. |
 | ✅ | 4. Built with Entire, one decision checkpoint | The repo is mirrored on Entire and checkpoints are pushed under `refs/entire/checkpoints/`. Decision: store accounts and refunds with a custom Cognee pipeline and no AI model, so a model can never change a score. Run `entire checkpoint explain 01M9XY2HXRC50RQHAE4DWWC7C6`. |
-| ✅ | 5. Load-bearing integration | With no memory, recall raises an error and the dashboard shows it instead of a score. |
+| ✅ | 5. Load-bearing integration | Every score comes from `cognee.recall()`. If Cognee's memory is empty, the dashboard first loads the two sources into it. An account Cognee doesn't know gets an error, never a score. |
 
 ### Submission
 
@@ -59,7 +59,7 @@ Tests: 45 pass, with one opt-in semantic test skipped (`python -m unittest disco
 3. `karma.py` scores that evidence and explains every deduction.
 4. Below 60, the account is flagged and its pending orders are held. If its score recovers, they are released.
 
-Nothing is precomputed. If Cognee holds no data, or doesn't know the account, recall raises an error and the dashboard shows that instead of a score.
+Nothing is precomputed. If Cognee's memory is empty, the dashboard first loads the two sources into it, the same step as `python cognee_client.py load`. If Cognee doesn't know an account, recall raises an error and the dashboard shows that instead of a score.
 
 ```
 data/*.json --load--> cognee_client.py --> Cognee (state/cognee_v2)
@@ -130,7 +130,7 @@ The full app was tested with Python 3.14 on macOS. No API key is needed.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python cognee_client.py load               # load both sources into Cognee, once
+python cognee_client.py load               # load both sources into Cognee (the dashboard also does this if memory is empty)
 streamlit run ui/app.py
 ```
 
