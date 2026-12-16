@@ -71,5 +71,58 @@
   ],
   "session_metrics": {
     "turn_count": 4
+  },
+  "summary": {
+    "intent": "Build the Cognee memory layer (cognee_client.py) for the Karma Fraud-Guard hackathon project: first investigate the installed Cognee API and smoke-test persistence, then implement a hybrid deterministic and semantic client with tests, and commit it locally with an Entire checkpoint.",
+    "outcome": "Implemented cognee_client.py with tests and a smoke test (37 passed, 1 opt-in semantic test skipped, plus the semantic test passing separately with local models), and committed them to feature/cognee-ui as 9173e68 with Entire checkpoint 01M9XY2HXRC50RQHAE4DWWC7C6. Nothing was pushed, pulled or merged; OpenAI-based semantic features remain untested.",
+    "learnings": {
+      "repo": [
+        "Cognee 1.6.13 on Python 3.14.4 is installed with Ladybug (graph), LanceDB (vectors) and Streamlit 1.68; there is no .env, no LLM key and no requirements.txt.",
+        "karma.py's docstring defines the evidence structure recall must return; the generator marks dataset names karma_fraud_guard_accounts and karma_fraud_guard_refunds as PROPOSED.",
+        "state/ and .env are gitignored, but .env.local, stray *.db files and model files are not; the shared .gitignore was left unchanged.",
+        "Teammates' tests need `python -m unittest discover -s tests` to import helpers; running them directly gives spurious errors.",
+        "main on GitHub has moved to 00a7d4d while the feature branch started from 6dc6bce, and a PR #1 exists, so a merge needs review first."
+      ],
+      "code": [
+        {
+          "path": "cognee_client.py",
+          "finding": "Deterministic writes use cognee.add() plus cognee.run_custom_pipeline() to store exact nodes and edges instead of cognee.remember(), which needs an LLM. Reads go through cognee.recall() with a fixed Cypher query."
+        },
+        {
+          "path": "cognee_client.py",
+          "finding": "cognee.recall() accepts only query text with no parameters, so account IDs are strictly validated before they are interpolated into Cypher."
+        },
+        {
+          "path": "cognee_client.py",
+          "finding": "Cognee gives each dataset its own graph, so recall queries both datasets and joins by account ID. SHARES_* links are computed at recall time to avoid staleness."
+        },
+        {
+          "path": "cognee_client.py",
+          "finding": "Each refund is stored as its own Cognee record so forget() removes only that refund's nodes and keeps shared nodes such as a card used by another account. forget_refunds requires a reason and writes to an audit log so reloading does not resurrect removed refunds."
+        }
+      ],
+      "workflow": [
+        "Verify third-party APIs by reading installed package source, since the Cognee version here exposes behaviours (keyless deterministic path, Cypher gate) that docs may not cover.",
+        "Run probes against scratch storage, not the real store, and rerun the smoke test afterward since probes can delete records.",
+        "Entire checkpoints embed the full session transcript and sync to origin, so skim them before pushing even though 10 secret-like strings were auto-redacted.",
+        "Keep heavy optional paths opt-in; probing keyless remember() made Cognee auto-install torch, gliner2 and about 1.4 GB of models."
+      ]
+    },
+    "friction": [
+      "The first assistant turn failed with 'Not logged in', so the session had to be redirected.",
+      "Cognee allows only one process to open the graph store at a time, so a second process gets a store-busy error (no terminal loads while Streamlit runs).",
+      "Probing improve() downloaded a 685 MB embedding model, and keyless remember() triggered a multi-GB torch/gliner2 install into .venv.",
+      "The teammates' tests initially errored when invoked wrongly, which looked like a regression until run via unittest discover.",
+      "The forget() probe deleted a record in the smoke store, requiring a rerun to restore it."
+    ],
+    "open_items": [
+      "OpenAI semantic path (remember_tickets/search_tickets with a key, natural-language questions) is untested; the user will configure LLM_API_KEY in .env.",
+      "improve() was not run with tickets loaded, so Cognee's own improve stages are untested; tickets loaded with local models can't be mixed with OpenAI ones.",
+      "Need a requirements.txt pinning cognee==1.6.13 and streamlit==1.68.0.",
+      "Suggest the team add .env.local, *.db and model files to .gitignore.",
+      "Review main (00a7d4d) and PR #1 for changes to karma.py or data files before merging; nothing has been pushed.",
+      "The UI (Person D) and the demo dataset load are not done; the real demo store is still empty until `python cognee_client.py load` runs.",
+      "Optionally delete the 685 MB model in ~/.cache/huggingface and run `entire checkpoint explain --generate` for a demo summary."
+    ]
   }
 }
